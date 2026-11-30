@@ -4,6 +4,8 @@
 -- =====================================================================
 
 -- Suppression dans l'ordre inverse des dépendances (script rejouable)
+DROP TABLE IF EXISTS utilisateur_role;
+DROP TABLE IF EXISTS utilisateur;
 DROP TABLE IF EXISTS emprunt;
 DROP TABLE IF EXISTS etudiant;
 DROP TABLE IF EXISTS livre;
@@ -21,7 +23,7 @@ CREATE TABLE livre (
     CONSTRAINT ck_livre_total_positif CHECK (exemplaires_total >= 0),
     CONSTRAINT ck_livre_dispo_max     CHECK (exemplaires_disponibles <= exemplaires_total)
     -- NB : la contrainte "exemplaires_disponibles >= 0" est volontairement
-    --      absente : elle fait l'objet du Bonus 1 (race condition).
+    --      absente : elle fait l'objet du Bonus 1 du TP 1 (race condition).
 );
 
 -- ---------------------------------------------------------------------
@@ -51,15 +53,32 @@ CREATE TABLE emprunt (
     CONSTRAINT ck_emprunt_dates  CHECK (date_retour_prevue >= date_emprunt)
 );
 
--- Index sur les clés étrangères (accélère les jointures et les recherches)
 CREATE INDEX idx_emprunt_livre    ON emprunt(livre_id);
 CREATE INDEX idx_emprunt_etudiant ON emprunt(etudiant_id);
+
+-- ---------------------------------------------------------------------
+--  UTILISATEUR (TP3) : le compte qui se connecte, séparé de l'étudiant
+-- ---------------------------------------------------------------------
+CREATE TABLE utilisateur (
+    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    login        VARCHAR(64)  NOT NULL UNIQUE,
+    password     VARCHAR(255) NOT NULL,                     -- empreinte BCrypt, jamais en clair
+    etudiant_id  BIGINT UNIQUE REFERENCES etudiant(id),     -- NULL pour un bibliothécaire
+    actif        BOOLEAN      NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE utilisateur_role (
+    utilisateur_id BIGINT      NOT NULL REFERENCES utilisateur(id) ON DELETE CASCADE,
+    role           VARCHAR(20) NOT NULL,
+    PRIMARY KEY (utilisateur_id, role),
+    CONSTRAINT ck_utilisateur_role CHECK (role IN ('USER', 'ADMIN'))
+);
 
 -- =====================================================================
 --  DONNÉES DE DÉMONSTRATION
 -- =====================================================================
 
--- 5 livres de démo (exigés par le sujet)
+-- 5 livres
 INSERT INTO livre (titre, auteur, annee_publication, exemplaires_total, exemplaires_disponibles) VALUES
     ('Effective Java',  'Joshua Bloch',              2018, 3, 3),
     ('Clean Code',      'Robert C. Martin',          2008, 2, 1),
@@ -89,3 +108,18 @@ INSERT INTO emprunt (livre_id, etudiant_id, date_emprunt, date_retour_prevue, da
     ((SELECT id FROM livre WHERE titre = 'Effective Java'),
      (SELECT id FROM etudiant WHERE numero_etudiant = 'ET345678'),
      CURRENT_DATE - 30, CURRENT_DATE - 16, CURRENT_DATE - 13, 'RENDU');
+
+-- 3 comptes (mot de passe de démo : "secret", empreintes générées par PasswordHasher.main)
+--   admin : bibliothécaire, pas étudiant      → rôles ADMIN + USER
+--   alice : liée à l'étudiante ET123456       → rôle USER
+--   bob   : lié à l'étudiant ET234567         → rôle USER
+INSERT INTO utilisateur (login, password, etudiant_id) VALUES
+    ('admin', '$2a$12$LmPxxviq28gSbMukVmkxZe710FBapgs4VHllZGRYNIm0YlC74MX42', NULL),
+    ('alice', '$2a$12$BLSA4Qz9iI.jv1eC42ZzUuQXlkNo0oHbdQB7fe1P/Y7sZOyP9/pVu', (SELECT id FROM etudiant WHERE numero_etudiant = 'ET123456')),
+    ('bob',   '$2a$12$pYXCzJrLW3JuKJgZBrDgUurzdj8JFkEm/JZ5APhq8Wzx4G6z.FPu6',   (SELECT id FROM etudiant WHERE numero_etudiant = 'ET234567'));
+
+INSERT INTO utilisateur_role (utilisateur_id, role) VALUES
+    ((SELECT id FROM utilisateur WHERE login = 'admin'), 'ADMIN'),
+    ((SELECT id FROM utilisateur WHERE login = 'admin'), 'USER'),
+    ((SELECT id FROM utilisateur WHERE login = 'alice'), 'USER'),
+    ((SELECT id FROM utilisateur WHERE login = 'bob'),   'USER');

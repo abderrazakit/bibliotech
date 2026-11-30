@@ -123,7 +123,38 @@ repository y ajouterait une règle métier, alors qu'il ne doit faire que des re
   connectée en USER, essaie de créer un livre.
   Le client doit **abandonner** : se reconnecter ou réessayer ne changera rien.
 
+## Partie III - Sécurité (authentification stateless avec JAAS)
 
+## Exercice 5.1 : le modèle Utilisateur
+
+J'ai ajouté une entité `Utilisateur` (tables `utilisateur` et `utilisateur_role`), séparée
+d'`Etudiant` :
+- **`Etudiant`**, c'est la personne qui emprunte des livres (le métier) ;
+- **`Utilisateur`**, c'est le compte qui se connecte : login, mot de passe, rôles (la sécurité).
+
+**Pourquoi les séparer ?**
+- Tout le monde n'est pas étudiant : un bibliothécaire a un compte ADMIN sans être étudiant
+  (`etudiant_id` vide).
+- Chaque entité garde un seul rôle. On peut changer la façon de se connecter (autre mot de
+  passe, compte désactivé, plus tard une connexion via l'université) sans toucher aux
+  emprunts ni aux données de l'étudiant.
+- Les informations sensibles (empreinte du mot de passe) restent à part : on ne risque pas
+  de les renvoyer par erreur avec les données d'un étudiant.
+
+**Mots de passe :** jamais stockés en clair, seulement leur empreinte **BCrypt** (coût 12).
+On ne peut pas retrouver le mot de passe à partir de l'empreinte, et un sel aléatoire rend
+chaque empreinte unique, même pour deux mots de passe identiques.
+
+Comptes de démo (mot de passe `secret`) :
+
+| Login | Rôles | Étudiant |
+|---|---|---|
+| `admin` | ADMIN, USER | aucun (bibliothécaire) |
+| `alice` | USER | Alice Martin (ET123456) |
+| `bob` | USER | Bob Durand (ET234567) |
+
+![Empreintes BCrypt générées](docs/captures-tp3/08-empreintes-bcrypt.jpeg)
+![Table utilisateur dans PostgreSQL](docs/captures-tp3/09-table-utilisateur.jpeg)
 
 
 

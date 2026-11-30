@@ -7,6 +7,7 @@ import com.bibliotech.persistence.Tx;
 import com.bibliotech.repository.EmpruntRepository;
 import com.bibliotech.repository.EtudiantRepository;
 import com.bibliotech.repository.LivreRepository;
+import com.bibliotech.repository.UtilisateurRepository;
 import org.junit.jupiter.api.BeforeEach;
 
 /**
@@ -23,11 +24,15 @@ public abstract class BaseDeTestH2 {
     protected final LivreRepository livreRepository = new LivreRepository();
     protected final EtudiantRepository etudiantRepository = new EtudiantRepository();
     protected final EmpruntRepository empruntRepository = new EmpruntRepository();
+    protected final UtilisateurRepository utilisateurRepository = new UtilisateurRepository();
 
     @BeforeEach
     void viderLaBase() {
         Tx.inTransaction(em -> {
-            em.createQuery("DELETE FROM Emprunt").executeUpdate();   // d'abord : il a les clés étrangères
+            // Ordre : d'abord ce qui référence les autres tables
+            em.createNativeQuery("DELETE FROM utilisateur_role").executeUpdate();
+            em.createQuery("DELETE FROM Utilisateur").executeUpdate();
+            em.createQuery("DELETE FROM Emprunt").executeUpdate();
             em.createQuery("DELETE FROM Livre").executeUpdate();
             em.createQuery("DELETE FROM Etudiant").executeUpdate();
         });

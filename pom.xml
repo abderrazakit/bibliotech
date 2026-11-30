@@ -48,6 +48,13 @@
       <version>${jersey.version}</version>
     </dependency>
 
+    <!-- ===== TP3 exercice 5 : empreintes BCrypt des mots de passe (sans Spring) ===== -->
+    <dependency>
+      <groupId>at.favre.lib</groupId>
+      <artifactId>bcrypt</artifactId>
+      <version>0.10.2</version>
+    </dependency>
+
     <!-- ===== Base de données ===== -->
     <dependency>
       <groupId>org.postgresql</groupId>

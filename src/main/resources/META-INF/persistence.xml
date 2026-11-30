@@ -12,6 +12,7 @@
         <class>com.bibliotech.model.Livre</class>
         <class>com.bibliotech.model.Etudiant</class>
         <class>com.bibliotech.model.Emprunt</class>
+        <class>com.bibliotech.model.Utilisateur</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
