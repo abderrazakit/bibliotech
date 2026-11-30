@@ -156,6 +156,37 @@ Comptes de démo (mot de passe `secret`) :
 ![Empreintes BCrypt générées](docs/captures-tp3/08-empreintes-bcrypt.jpeg)
 ![Table utilisateur dans PostgreSQL](docs/captures-tp3/09-table-utilisateur.jpeg)
 
+## Exercice 5 : authentification avec JAAS
+
+**Le flux de connexion :**
+1. Le client envoie `POST /api/login` avec son login et son mot de passe.
+2. `AuthResource` lance JAAS (`LoginContext("BiblioTechLogin")`), qui appelle `DbLoginModule`.
+3. `DbLoginModule` cherche le compte en base et compare le mot de passe à son empreinte BCrypt.
+4. Si c'est bon, JAAS remplit un `Subject` avec un `UserPrincipal` (qui il est) et des
+   `RolePrincipal` (ses rôles).
+5. L'API émet un token (32 octets aléatoires, valable 1 heure) et le renvoie au client.
+6. Le client renvoie ce token à chaque requête : le serveur ne garde aucune session HTTP.
+
+`jaas.conf` est chargé au démarrage par `JaasInitializer`, qui l'écrit dans les logs :
+
+![JAAS chargé au démarrage](docs/captures-tp3/10-jaas-charge-au-demarrage.jpeg)
+![Connexion réussie et refusée](docs/captures-tp3/11-login-200-401.jpeg)
+
+**Deux protections en plus :**
+- Login inconnu ou mauvais mot de passe : toujours le **même message** (401). Un attaquant
+  ne peut pas savoir quels comptes existent.
+- Si le login est inconnu, on fait quand même un calcul BCrypt sur une empreinte factice :
+  la réponse prend le **même temps**, et le chronomètre ne trahit rien non plus.
+
+### Q5.1 : Un TokenStore en mémoire, est-ce encore stateless ?
+Pas vraiment. Le client, lui, est stateless : il renvoie son token à chaque fois, sans
+cookie de session. Mais le serveur garde un état : la table des tokens.
+1. **Plusieurs Tomcat derrière un load-balancer** : un token créé sur le serveur A est
+   inconnu de B et C. Il faudrait des « sticky sessions », ou un stockage partagé (Redis, base).
+2. **Révocation** : c'est le gros avantage. Pour bloquer un token volé, il suffit de le
+   supprimer de la table. Avec un token autoporteur (JWT), c'est beaucoup plus compliqué.
+3. **Simplicité** : une simple `Map`, facile à comprendre et à tester. Mais tout est
+   perdu au redémarrage de Tomcat, et tout le monde doit se reconnecter.
 
 
 
