@@ -66,8 +66,13 @@ public class EmpruntResource {
                        .build();
     }
 
+    /**
+     * Pas de corps pour un retour : on accepte n'importe quel Content-Type
+     * (sinon un client qui envoie un POST vide "form-urlencoded" reçoit un 415 injustifié).
+     */
     @POST
     @Path("/{id}/retour")
+    @Consumes(MediaType.WILDCARD)
     public EmpruntReadDTO retour(@PathParam("id") long id) {
         return EmpruntReadDTO.from(service.enregistrerRetour(id, courant()));
     }

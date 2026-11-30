@@ -264,6 +264,57 @@ l'annotation, ou si le service est appelé autrement que par REST, `LivreService
 quand même. Le test `un_user_ne_peut_pas_creer_de_livre_meme_en_appelant_le_service_directement`
 le vérifie.
 
+## Partie IV - Tests & qualité logicielle
+
+## Exercices 7 et 8 : les tests
+
+Trois niveaux de tests :
+
+| Niveau | Outil | Base | Exemple |
+|---|---|---|---|
+| Unitaire | JUnit + Mockito | aucune | `LivreServiceTest` |
+| Intégration service | JUnit + H2 | H2 en mémoire | `EmpruntSecuriteH2Test`, `LivrePaginationH2Test` |
+| API de bout en bout | REST-Assured + Grizzly | H2 en mémoire | `EmpruntApiIT`, `AuthApiIT` |
+
+Les tests d'API démarrent un petit serveur Grizzly avec notre vraie `JerseyConfig`.
+Les requêtes passent donc par HTTP, le filtre JAAS, la validation et les mappers d'erreurs,
+comme pour un vrai client. Avant chaque test, la base est vidée puis rechargée avec le même
+jeu de données (3 livres, 2 étudiants, 2 comptes, aucun emprunt) : chaque test part du même
+état et ne dépend pas des autres.
+
+![Surefire](docs/captures-tp3/16-surefire-75-tests.jpeg)
+![Failsafe](docs/captures-tp3/17-failsafe-23-it.jpeg)
+
+### Q8.1 : Pourquoi tester l'API à travers HTTP ?
+Un test de service ne voit pas ce qui se passe avant le service : le JSON, les annotations
+JAX-RS, `@Valid`, le filtre d'authentification, `@RolesAllowed`, les mappers d'erreurs.
+Un oubli à ce niveau (un `@RolesAllowed` manquant, un mauvais code HTTP) passerait inaperçu.
+REST-Assured teste ce que le client reçoit vraiment : le code, les en-têtes et le JSON.
+
+### Q9.1 : Surefire ou Failsafe ?
+- **Surefire** lance les `*Test` pendant `mvn package`. Ils sont rapides, on les lance à chaque build.
+- **Failsafe** lance les `*IT` pendant `mvn verify`. Ils sont plus lents (serveur, HTTP).
+
+Failsafe ne casse pas le build au milieu de la phase `integration-test`. Il laisse d'abord
+l'environnement se nettoyer (arrêt du serveur, de la base...), puis il fait échouer le build
+à la phase `verify`. Avec Surefire, un test qui échoue arrête tout tout de suite.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

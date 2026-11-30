@@ -9,27 +9,31 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** GET /api/health : l'API et la base répondent-elles ? Public (utilisé par la supervision). */
+/**
+ * GET /api/health : état de l'application, PUBLIC (pas de token).
+ *  200 {"status":"UP","database":"PostgreSQL"}
+ *  503 {"status":"DOWN","database":"DOWN"}
+ * Utilisé par un load balancer / Kubernetes pour savoir si l'instance peut recevoir du trafic.
+ */
 @Path("/health")
 @Produces(MediaType.APPLICATION_JSON)
 @PermitAll
 public class HealthResource {
 
     @Inject
-    SanteService santeService;
+    SanteService sante;
 
     @GET
     public Response health() {
-        try {
-            return Response.ok(Map.of("status", "UP",
-                                      "database", santeService.versionBase())).build();
-        } catch (RuntimeException e) {
-            return Response.status(Response.Status.SERVICE_UNAVAILABLE)          // 503
-                           .entity(Map.of("status", "DOWN",
-                                          "error", String.valueOf(e.getMessage())))
-                           .build();
-        }
+        SanteService.Etat etat = sante.verifier();
+
+        Map<String, Object> corps = new LinkedHashMap<>();
+        corps.put("status", etat.ok() ? "UP" : "DOWN");
+        corps.put("database", etat.ok() ? etat.database() : "DOWN");
+
+        return Response.status(etat.ok() ? 200 : 503).entity(corps).build();
     }
 }
