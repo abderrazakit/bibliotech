@@ -3,6 +3,7 @@ package com.bibliotech.api;
 import com.bibliotech.api.dto.EmpruntCreateDTO;
 import com.bibliotech.api.dto.EmpruntReadDTO;
 import com.bibliotech.service.EmpruntService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -22,16 +23,17 @@ import java.net.URI;
 import java.util.List;
 
 /**
- * Ressource REST des emprunts.
+ * Ressource REST des emprunts (utilisateur connecté obligatoire).
  *  GET  /api/emprunts                 liste                    200
  *  GET  /api/emprunts/{id}            détail                   200 / 404
- *  POST /api/emprunts                 emprunter un livre       201 + Location / 400 / 404 / 409
+ *  POST /api/emprunts                 emprunter un livre       201 / 400 / 404 / 409
  *  POST /api/emprunts/{id}/retour     enregistrer le retour    200 / 404 / 409
- * Pas encore de sécurité (ajoutée aux étapes 6 et 7).
+ * Les règles "propriétaire ou ADMIN" sont ajoutées à l'étape 7, dans le service.
  */
 @Path("/emprunts")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@RolesAllowed("USER")
 public class EmpruntResource {
 
     @Inject

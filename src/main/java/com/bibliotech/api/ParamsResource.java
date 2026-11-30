@@ -1,5 +1,6 @@
 package com.bibliotech.api;
 
+import jakarta.annotation.security.PermitAll;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -11,9 +12,10 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Exercice 1.3 : lecture des paramètres d'URL (?q=...) et de chemin (/{id}). */
+/** Exercice 1.3 : lecture des paramètres d'URL (?q=...) et de chemin (/{id}). Public. */
 @Path("/params")
 @Produces(MediaType.APPLICATION_JSON)
+@PermitAll
 public class ParamsResource {
 
     /** GET /api/params/query?q=java&limit=5 */

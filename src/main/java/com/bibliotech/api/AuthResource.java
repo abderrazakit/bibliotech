@@ -6,6 +6,7 @@ import com.bibliotech.security.JaasConfig;
 import com.bibliotech.security.RolePrincipal;
 import com.bibliotech.security.SimpleCallbackHandler;
 import com.bibliotech.security.TokenStore;
+import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
@@ -35,6 +36,7 @@ public class AuthResource {
     private static final Logger LOG = Logger.getLogger(AuthResource.class.getName());
 
     @POST
+    @PermitAll                                    // public : c'est ici qu'on obtient son token
     public Response login(@Valid @NotNull LoginRequest req) {
         try {
             LoginContext ctx = new LoginContext(JaasConfig.LOGIN,

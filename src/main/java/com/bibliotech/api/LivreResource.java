@@ -5,6 +5,7 @@ import com.bibliotech.api.dto.LivreReadDTO;
 import com.bibliotech.api.dto.LivreUpdateDTO;
 import com.bibliotech.model.Livre;
 import com.bibliotech.service.LivreService;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -30,15 +31,16 @@ import java.util.List;
 /**
  * Ressource REST du catalogue. Aucune logique métier ici : HTTP + DTO + codes de retour,
  * tout le reste est délégué à LivreService. Les erreurs sont traduites par les mappers.
- *  GET    /api/livres?q=&page=&size=   liste paginée + recherche      200
- *  GET    /api/livres/{id}             détail                         200 / 404
- *  POST   /api/livres                  création                       201 + Location / 400
- *  PUT    /api/livres/{id}             mise à jour intégrale          200 / 400 / 404
- *  DELETE /api/livres/{id}             suppression                    204 / 404 / 409
+ *  GET    /api/livres?q=&page=&size=   liste paginée + recherche      200          USER
+ *  GET    /api/livres/{id}             détail                         200 / 404    USER
+ *  POST   /api/livres                  création                       201 / 400    ADMIN
+ *  PUT    /api/livres/{id}             mise à jour intégrale          200 / 404    ADMIN
+ *  DELETE /api/livres/{id}             suppression                    204 / 409    ADMIN
  */
 @Path("/livres")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@RolesAllowed("USER")                       // par défaut : tout utilisateur connecté
 public class LivreResource {
 
     @Inject
@@ -62,9 +64,9 @@ public class LivreResource {
     }
 
     @POST
+    @RolesAllowed("ADMIN")
     public Response create(@Valid @NotNull LivreCreateDTO dto, @Context UriInfo uri) {
         Livre cree = service.creer(dto.versEntite());
-        // Location : l'adresse de la nouvelle ressource, ex. http://.../api/livres/7
         URI location = uri.getAbsolutePathBuilder().path(String.valueOf(cree.getId())).build();
         return Response.created(location)                 // 201 Created + header Location
                        .entity(LivreReadDTO.from(cree))
@@ -73,14 +75,16 @@ public class LivreResource {
 
     @PUT
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public LivreReadDTO update(@PathParam("id") long id, @Valid @NotNull LivreUpdateDTO dto) {
         return LivreReadDTO.from(service.modifier(id, dto.versEntite()));
     }
 
     @DELETE
     @Path("/{id}")
+    @RolesAllowed("ADMIN")
     public Response delete(@PathParam("id") long id) {
         service.supprimer(id);
-        return Response.noContent().build();              // 204 No Content : rien à renvoyer
+        return Response.noContent().build();              // 204 No Content
     }
 }

@@ -187,7 +187,40 @@ cookie de session. Mais le serveur garde un état : la table des tokens.
    supprimer de la table. Avec un token autoporteur (JWT), c'est beaucoup plus compliqué.
 3. **Simplicité** : une simple `Map`, facile à comprendre et à tester. Mais tout est
    perdu au redémarrage de Tomcat, et tout le monde doit se reconnecter.
+### Chaque requête protégée
 
+1. Le client envoie `Authorization: Bearer <token>`.
+2. `JaasAuthFilter` lance JAAS (`LoginContext("BiblioTechToken")`), qui appelle `TokenLoginModule`.
+3. `TokenLoginModule` vérifie le token (existe, pas expiré), puis **relit le compte en base**.
+   Un compte désactivé ou un rôle retiré s'applique donc dès la requête suivante.
+4. Le filtre place un `JaasSecurityContext` sur la requête : `@RolesAllowed` et les
+   ressources savent alors qui est connecté.
+
+Aucune session HTTP : l'utilisateur est reconstruit à chaque requête.
+
+| Cas | Code |
+|---|---|
+| pas de token, token faux ou expiré | 401 |
+| connecté, mais sans le bon rôle (USER qui crée un livre) | 403 |
+
+![401 et 403](docs/captures-tp3/12-securite-401-403.jpeg)
+### Q5.2 : Subject, Principal, SecurityContext
+- **Subject** : la personne authentifiée, avec toutes ses étiquettes. Standard **JAAS**
+  (`javax.security.auth.Subject`).
+- **Principal** : une étiquette sur le Subject (un nom, un rôle). C'est une interface standard
+  de Java (`java.security.Principal`), utilisée par JAAS. Ses implémentations sont **mon code** :
+  `UserPrincipal` et `RolePrincipal`.
+- **SecurityContext** : la façon dont **JAX-RS** demande « qui est connecté ? » et « a-t-il ce
+  rôle ? ». L'interface est standard JAX-RS, l'implémentation est **mon code** :
+  `JaasSecurityContext`, qui répond à partir du Subject.
+
+### Bonus B.1 : `getPath().startsWith("login")`, est-ce sûr ?
+Non. Toute URL qui **commence** par « login » serait publique sans qu'on le veuille : un futur
+`/api/login-history` ou `/api/loginAdmin/reset` passerait sans token. La sécurité dépendrait
+du nom d'une URL.
+**Correctif :** tout est protégé par défaut, et le filtre ne laisse passer que les méthodes
+marquées explicitement `@PermitAll` (login, health). Il regarde la méthode Java qui va
+répondre (`ResourceInfo`), pas le texte de l'URL.
 
 
 

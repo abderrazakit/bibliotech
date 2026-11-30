@@ -1,6 +1,7 @@
 package com.bibliotech.api;
 
 import com.bibliotech.service.SanteService;
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -10,9 +11,10 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.Map;
 
-/** GET /api/health : l'API et la base répondent-elles ? */
+/** GET /api/health : l'API et la base répondent-elles ? Public (utilisé par la supervision). */
 @Path("/health")
 @Produces(MediaType.APPLICATION_JSON)
+@PermitAll
 public class HealthResource {
 
     @Inject

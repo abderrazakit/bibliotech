@@ -8,6 +8,7 @@ import jakarta.ws.rs.ApplicationPath;
 import org.glassfish.jersey.internal.inject.AbstractBinder;
 import org.glassfish.jersey.jsonb.JsonBindingFeature;
 import org.glassfish.jersey.server.ResourceConfig;
+import org.glassfish.jersey.server.filter.RolesAllowedDynamicFeature;
 
 /**
  * Point d'entrée de l'API REST.
@@ -17,11 +18,14 @@ import org.glassfish.jersey.server.ResourceConfig;
 public class JerseyConfig extends ResourceConfig {
 
     public JerseyConfig() {
-        // Jersey cherche les classes annotées @Path et @Provider dans ce package (et ses sous-packages)
+        // Ressources (@Path), mappers d'erreurs et filtre de sécurité (@Provider) de ce package
         packages("com.bibliotech.api");
 
         // Conversion Java <-> JSON avec JSON-B
         register(JsonBindingFeature.class);
+
+        // Active @RolesAllowed / @PermitAll / @DenyAll (sinon Jersey les ignore)
+        register(RolesAllowedDynamicFeature.class);
 
         // Injection (@Inject) : on indique à HK2 quels objets fournir.
         // Les services n'ont pas d'état : une seule instance partagée suffit.
