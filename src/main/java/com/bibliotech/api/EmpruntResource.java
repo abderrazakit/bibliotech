@@ -2,6 +2,7 @@ package com.bibliotech.api;
 
 import com.bibliotech.api.dto.EmpruntCreateDTO;
 import com.bibliotech.api.dto.EmpruntReadDTO;
+import com.bibliotech.security.UtilisateurCourant;
 import com.bibliotech.service.EmpruntService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -17,6 +18,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 
 import java.net.URI;
@@ -24,11 +26,11 @@ import java.util.List;
 
 /**
  * Ressource REST des emprunts (utilisateur connecté obligatoire).
- *  GET  /api/emprunts                 liste                    200
- *  GET  /api/emprunts/{id}            détail                   200 / 404
- *  POST /api/emprunts                 emprunter un livre       201 / 400 / 404 / 409
- *  POST /api/emprunts/{id}/retour     enregistrer le retour    200 / 404 / 409
- * Les règles "propriétaire ou ADMIN" sont ajoutées à l'étape 7, dans le service.
+ *  GET  /api/emprunts                 mes emprunts (USER) / tous (ADMIN)      200
+ *  GET  /api/emprunts/{id}            détail (propriétaire ou ADMIN)          200 / 403 / 404
+ *  POST /api/emprunts                 emprunter (pour soi, ou ADMIN)          201 / 403 / 404 / 409
+ *  POST /api/emprunts/{id}/retour     rendre (propriétaire ou ADMIN)          200 / 403 / 404 / 409
+ * Les règles "qui a le droit" sont dans EmpruntService, pas ici.
  */
 @Path("/emprunts")
 @Produces(MediaType.APPLICATION_JSON)
@@ -39,30 +41,38 @@ public class EmpruntResource {
     @Inject
     EmpruntService service;
 
+    @Context
+    SecurityContext sec;
+
     @GET
     public List<EmpruntReadDTO> list() {
-        return service.listerTous().stream().map(EmpruntReadDTO::from).toList();
+        return service.listerPour(courant()).stream().map(EmpruntReadDTO::from).toList();
     }
 
     @GET
     @Path("/{id}")
     public EmpruntReadDTO get(@PathParam("id") long id) {
-        return EmpruntReadDTO.from(service.chercher(id)
+        return EmpruntReadDTO.from(service.chercher(id, courant())
                 .orElseThrow(() -> new NotFoundException("Emprunt introuvable : id=" + id)));
     }
 
     @POST
     public Response create(@Valid @NotNull EmpruntCreateDTO dto, @Context UriInfo uri) {
-        Long id = service.enregistrerEmprunt(dto.livreId(), dto.etudiantId(), dto.dureeJours());
+        UtilisateurCourant courant = courant();
+        Long id = service.enregistrerEmprunt(dto.livreId(), dto.etudiantId(), dto.dureeJours(), courant);
         URI location = uri.getAbsolutePathBuilder().path(String.valueOf(id)).build();
         return Response.created(location)
-                       .entity(EmpruntReadDTO.from(service.chercher(id).orElseThrow()))
+                       .entity(EmpruntReadDTO.from(service.chercher(id, courant).orElseThrow()))
                        .build();
     }
 
     @POST
     @Path("/{id}/retour")
     public EmpruntReadDTO retour(@PathParam("id") long id) {
-        return EmpruntReadDTO.from(service.enregistrerRetour(id));
+        return EmpruntReadDTO.from(service.enregistrerRetour(id, courant()));
+    }
+
+    private UtilisateurCourant courant() {
+        return UtilisateurCourant.depuis(sec);
     }
 }

@@ -222,7 +222,47 @@ du nom d'une URL.
 marquées explicitement `@PermitAll` (login, health). Il regarde la méthode Java qui va
 répondre (`ResourceInfo`), pas le texte de l'URL.
 
+## Exercice 6 : règles métier sécurisées
 
+| Règle | Où | Code |
+|---|---|---|
+| Seul un ADMIN modifie le catalogue | `@RolesAllowed` **et** `LivreService` | 403 |
+| Un USER emprunte seulement pour lui-même | `EmpruntService` | 403 |
+| Un USER ne rend et ne voit que ses emprunts | `EmpruntService` | 403 |
+| Livre sans exemplaire disponible | `EmpruntService` | 409 |
+| Emprunt déjà rendu | `EmpruntService` | 409 |
+| Deux mises à jour simultanées d'un livre | `@Version` sur `Livre` | 409 |
+
+La ressource construit un `UtilisateurCourant` (login, étudiant, admin ?) et le passe au
+service. Le service ne connaît pas JAX-RS : il lève sa propre `AccesRefuseException`,
+traduite en 403 par le mapper.
+
+![Règles métier : 403](docs/captures-tp3/14-regles-metier-403.jpeg)
+### Q6.1 : Pourquoi la vérification dans le service ?
+Parce que c'est une **règle métier** (« on n'emprunte que pour soi »), pas un détail HTTP.
+Dans la ressource, elle ne protégerait que cette porte d'entrée : un batch, une autre API ou
+un futur écran qui appelle le service passerait à côté. On mélangerait aussi les rôles des
+couches (séparation des responsabilités). Et dans le service, la règle se teste directement,
+sans serveur HTTP (`EmpruntSecuriteH2Test`).
+
+### Q6.2 : La mise à jour perdue, et comment @Version la corrige
+1. T1 lit le livre : 5 disponibles.
+2. T2 lit le même livre : 5 disponibles.
+3. T1 retire un exemplaire, écrit 4 et valide.
+4. T2 retire un exemplaire **à partir de sa lecture**, écrit 4 et valide.
+5. Résultat : 4 au lieu de 3. La modification de T1 a été écrasée.
+
+Avec `@Version`, Hibernate ajoute `AND version = ?` à l'UPDATE et incrémente le numéro.
+À l'étape 4, la version a changé : l'UPDATE ne touche aucune ligne, et Hibernate lève une
+**`OptimisticLockException`**, que l'API transforme en **409**. Le client recharge et réessaie.
+`VersionOptimisteH2Test` rejoue exactement ce scénario.
+
+### Q6.3 : `@RolesAllowed` suffit-il ?
+Pour l'instant oui, mais je ne compte pas dessus seul. C'est le principe de **défense en
+profondeur** : plusieurs barrières indépendantes. Si un jour une ressource oublie
+l'annotation, ou si le service est appelé autrement que par REST, `LivreService` refuse
+quand même. Le test `un_user_ne_peut_pas_creer_de_livre_meme_en_appelant_le_service_directement`
+le vérifie.
 
 
 

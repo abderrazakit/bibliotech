@@ -20,6 +20,7 @@ CREATE TABLE livre (
     annee_publication       INTEGER      NOT NULL,
     exemplaires_total       INTEGER      NOT NULL,
     exemplaires_disponibles INTEGER      NOT NULL,
+    version                 BIGINT       NOT NULL DEFAULT 0,   -- TP3 : verrouillage optimiste (@Version)
     CONSTRAINT ck_livre_total_positif CHECK (exemplaires_total >= 0),
     CONSTRAINT ck_livre_dispo_max     CHECK (exemplaires_disponibles <= exemplaires_total)
     -- NB : la contrainte "exemplaires_disponibles >= 0" est volontairement

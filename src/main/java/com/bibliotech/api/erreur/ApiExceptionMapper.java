@@ -1,23 +1,24 @@
 package com.bibliotech.api.erreur;
 
+import com.bibliotech.model.AccesRefuseException;
 import com.bibliotech.model.LivreIndisponibleException;
 import com.bibliotech.model.RessourceIntrouvableException;
 import com.bibliotech.model.ValidationException;
 import jakarta.json.bind.JsonbException;
 import jakarta.persistence.OptimisticLockException;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 
-import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Exercices 3.2 et 4 : gestion CENTRALISÉE de toutes les autres erreurs.
+ * Exercices 3.2, 4 et 6 : gestion CENTRALISÉE de toutes les autres erreurs.
  * Chaque exception devient une réponse JSON avec le bon code HTTP.
  * Une erreur imprévue donne un 500 SANS détail technique pour le client,
  * mais avec la trace complète dans les logs du serveur.
@@ -29,7 +30,7 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
 
     @Override
     public Response toResponse(Throwable ex) {
-        // Cas où l'exception utile est "emballée" dans une autre
+        // Cas où l'exception utile est "emballée" dans une autre (ex. au commit de la transaction)
         if (contient(ex, OptimisticLockException.class)) {
             return ErreurApi.reponse(409,
                     "Ce livre vient d'être modifié par une autre requête. Rechargez-le puis réessayez.");
@@ -44,6 +45,9 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
                     .map(e -> Map.of("field", e.getKey(), "error", e.getValue()))
                     .toList());
 
+            // 403 : connecté, mais pas le droit (règle métier du service)
+            case AccesRefuseException a -> ErreurApi.reponse(403, a.getMessage());
+
             // 404 : livre, étudiant ou emprunt inexistant
             case RessourceIntrouvableException r -> ErreurApi.reponse(404, r.getMessage());
 
@@ -57,6 +61,10 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
             // 400 : corps illisible (JSON mal formé)
             case ProcessingException p ->
                     ErreurApi.reponse(400, "Le corps de la requête n'est pas un JSON valide.");
+
+            // 403 : refusé par @RolesAllowed (avant la sous-classe générale WebApplicationException)
+            case ForbiddenException f ->
+                    ErreurApi.reponse(403, "Accès refusé : cette opération est réservée à un autre rôle.");
 
             // Erreurs HTTP de JAX-RS : 404 (NotFoundException), 405, 415... on garde leur code
             case WebApplicationException w ->

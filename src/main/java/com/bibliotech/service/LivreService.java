@@ -1,11 +1,13 @@
 package com.bibliotech.service;
 
+import com.bibliotech.model.AccesRefuseException;
 import com.bibliotech.model.Livre;
 import com.bibliotech.model.LivreAvecEmprunts;
 import com.bibliotech.model.RessourceIntrouvableException;
 import com.bibliotech.persistence.Tx;
 import com.bibliotech.repository.EmpruntRepository;
 import com.bibliotech.repository.LivreRepository;
+import com.bibliotech.security.UtilisateurCourant;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +30,8 @@ public class LivreService {
         this.livreRepository = livreRepository;
         this.empruntRepository = empruntRepository;
     }
+
+    // ===================== Lecture (tout utilisateur connecté) =====================
 
     public List<Livre> lister() {
         return livreRepository.findAll();
@@ -67,8 +71,11 @@ public class LivreService {
         return livreRepository.findByIdAvecEmprunts(id);
     }
 
+    // ===================== Écriture (ADMIN uniquement) =====================
+
     /** Création : règle métier, un nouveau livre a tous ses exemplaires disponibles. */
-    public Livre creer(Livre livre) {
+    public Livre creer(Livre livre, UtilisateurCourant courant) {
+        exigerAdmin(courant);
         livre.setExemplairesDisponibles(livre.getExemplairesTotal());
         Validateur.valider(livre);
         return livreRepository.save(livre);          // save() ouvre sa propre transaction
@@ -76,10 +83,10 @@ public class LivreService {
 
     /**
      * Modification : le livre est chargé PUIS modifié dans la même transaction.
-     * Pas besoin d'appeler save() : Hibernate détecte les changements de l'entité
-     * gérée et envoie l'UPDATE au commit ("dirty checking").
+     * Pas besoin d'appeler save() : Hibernate détecte les changements (dirty checking).
      */
-    public Livre modifier(Long id, Livre nouvellesValeurs) {
+    public Livre modifier(Long id, Livre nouvellesValeurs, UtilisateurCourant courant) {
+        exigerAdmin(courant);
         return Tx.inTransaction(em -> {
             Livre livre = em.find(Livre.class, id);
             if (livre == null) {
@@ -95,17 +102,14 @@ public class LivreService {
         });
     }
 
-    /** Valide sans enregistrer. */
-    public void verifier(Livre livre) {
-        Validateur.valider(livre);
-    }
-
     /**
      * Suppression :
+     *  - pas ADMIN                  → 403 (AccesRefuseException)
      *  - livre inexistant           → 404 (RessourceIntrouvableException)
      *  - livre avec des emprunts    → 409 (IllegalStateException), l'historique est conservé
      */
-    public void supprimer(Long id) {
+    public void supprimer(Long id, UtilisateurCourant courant) {
+        exigerAdmin(courant);
         if (livreRepository.findById(id).isEmpty()) {
             throw new RessourceIntrouvableException("Livre introuvable : id=" + id);
         }
@@ -115,7 +119,23 @@ public class LivreService {
         livreRepository.deleteById(id);
     }
 
-    // ===== Outils de pagination =====
+    /** Valide sans enregistrer. */
+    public void verifier(Livre livre) {
+        Validateur.valider(livre);
+    }
+
+    // ===================== Outils =====================
+
+    /**
+     * Défense en profondeur : @RolesAllowed("ADMIN") protège déjà la ressource REST,
+     * mais le service vérifie AUSSI. Si une ressource oublie l'annotation, ou si le service
+     * est appelé d'ailleurs (batch, autre API), la règle reste appliquée.
+     */
+    private static void exigerAdmin(UtilisateurCourant courant) {
+        if (courant == null || !courant.admin()) {
+            throw new AccesRefuseException("Seul un bibliothécaire (ADMIN) peut modifier le catalogue.");
+        }
+    }
 
     private static int pageValide(int page) {
         return Math.max(page, 0);

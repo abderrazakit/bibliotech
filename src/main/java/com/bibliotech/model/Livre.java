@@ -44,6 +44,16 @@ public class Livre {
     private int exemplairesDisponibles;
 
     /**
+     * Exercice 6 : verrouillage OPTIMISTE.
+     * Hibernate ajoute "AND version = ?" à chaque UPDATE et incrémente ce numéro.
+     * Si quelqu'un a modifié le livre entre-temps, l'UPDATE ne touche aucune ligne
+     * → OptimisticLockException → 409 (au lieu d'écraser silencieusement son travail).
+     */
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
+    /**
      * Côté inverse de la relation : la clé étrangère est dans "emprunt".
      * Pas de cascade : supprimer un livre ne doit pas effacer son historique d'emprunts.
      */
@@ -151,6 +161,9 @@ public class Livre {
     public void setExemplairesDisponibles(int exemplairesDisponibles) {
         this.exemplairesDisponibles = exemplairesDisponibles;
     }
+
+    /** Numéro de version géré par Hibernate (lecture seule pour nous). */
+    public Long getVersion() { return version; }
 
     public List<Emprunt> getEmprunts() { return emprunts; }
 }

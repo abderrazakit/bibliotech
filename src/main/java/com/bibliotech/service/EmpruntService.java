@@ -1,5 +1,6 @@
 package com.bibliotech.service;
 
+import com.bibliotech.model.AccesRefuseException;
 import com.bibliotech.model.Emprunt;
 import com.bibliotech.model.Etudiant;
 import com.bibliotech.model.Livre;
@@ -8,13 +9,17 @@ import com.bibliotech.model.PenaliteCalculator;
 import com.bibliotech.model.RessourceIntrouvableException;
 import com.bibliotech.persistence.Tx;
 import com.bibliotech.repository.EmpruntRepository;
+import com.bibliotech.security.UtilisateurCourant;
 import jakarta.persistence.LockModeType;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-/** Opérations métier sur les emprunts : c'est ICI que s'ouvrent les transactions. */
+/**
+ * Opérations métier sur les emprunts : c'est ICI que s'ouvrent les transactions,
+ * et ICI que l'on vérifie "qui a le droit de faire quoi" sur un emprunt.
+ */
 public class EmpruntService {
 
     private final EmpruntRepository empruntRepository;
@@ -32,22 +37,33 @@ public class EmpruntService {
 
     // ===================== Lecture =====================
 
-    /** Tous les emprunts (réservé à l'ADMIN à partir de l'étape 7). */
+    /** ADMIN : tous les emprunts. USER : seulement les siens. */
+    public List<Emprunt> listerPour(UtilisateurCourant courant) {
+        if (courant.admin()) {
+            return empruntRepository.findAll();
+        }
+        if (courant.etudiantId() == null) {
+            return List.of();
+        }
+        return empruntRepository.findPourEtudiant(courant.etudiantId());
+    }
+
+    /** Un emprunt, visible seulement par son propriétaire ou un ADMIN. */
+    public Optional<Emprunt> chercher(Long id, UtilisateurCourant courant) {
+        Optional<Emprunt> emprunt = empruntRepository.findByIdAvecDetails(id);
+        emprunt.ifPresent(e -> {
+            if (!courant.peutAgirPour(e.getEtudiant().getId())) {
+                throw new AccesRefuseException("Cet emprunt appartient à un autre étudiant.");
+            }
+        });
+        return emprunt;
+    }
+
+    /** Tous les emprunts, sans contrôle (usage interne et tests). */
     public List<Emprunt> listerTous() {
         return empruntRepository.findAll();
     }
 
-    /** Les emprunts d'un étudiant. */
-    public List<Emprunt> listerPourEtudiant(Long etudiantId) {
-        return empruntRepository.findPourEtudiant(etudiantId);
-    }
-
-    /** Un emprunt avec son livre et son étudiant (prêt à être converti en DTO). */
-    public Optional<Emprunt> chercher(Long id) {
-        return empruntRepository.findByIdAvecDetails(id);
-    }
-
-    /** Emprunts non rendus, avec livre et étudiant déjà chargés (JOIN FETCH). */
     public List<Emprunt> listerEnCours() {
         return empruntRepository.findEnCours();
     }
@@ -61,22 +77,22 @@ public class EmpruntService {
         return PenaliteCalculator.calculerPenalite(emprunt.statutMetier());
     }
 
-    // ===================== Écriture (transactions) =====================
+    // ===================== Écriture (transactions + autorisation) =====================
 
     /**
-     * Enregistre un emprunt :
-     *   1. verrouille le livre et vérifie qu'il reste un exemplaire
-     *   2. décrémente le stock
-     *   3. crée l'emprunt
-     * Tout dans UNE transaction : tout réussit ou tout est annulé.
+     * Enregistre un emprunt.
+     * Règle : un USER n'emprunte QUE pour lui-même ; un ADMIN pour n'importe qui.
+     * Ensuite, dans UNE transaction : verrou sur le livre, vérification du stock, décrément, création.
      */
-    public Long enregistrerEmprunt(Long livreId, Long etudiantId, int dureeJours) {
-    	if (dureeJours <= 0) {
+    public Long enregistrerEmprunt(Long livreId, Long etudiantId, int dureeJours, UtilisateurCourant courant) {
+        if (!courant.peutAgirPour(etudiantId)) {
+            throw new AccesRefuseException("Vous ne pouvez emprunter que pour vous-même.");
+        }
+        if (dureeJours <= 0) {
             throw new IllegalArgumentException("La durée d'emprunt doit être positive.");
         }
         return Tx.inTransaction(em -> {
-            // PESSIMISTIC_WRITE = SELECT ... FOR UPDATE : un 2e emprunt simultané du même
-            // livre attend la fin de cette transaction
+            // PESSIMISTIC_WRITE = SELECT ... FOR UPDATE : un 2e emprunt simultané du même livre attend
             Livre livre = em.find(Livre.class, livreId, LockModeType.PESSIMISTIC_WRITE);
             Etudiant etudiant = em.find(Etudiant.class, etudiantId);
 
@@ -87,7 +103,7 @@ public class EmpruntService {
                 throw new RessourceIntrouvableException("Étudiant introuvable : id=" + etudiantId);
             }
             if (livre.getExemplairesDisponibles() <= 0) {
-                throw new LivreIndisponibleException(livreId);
+                throw new LivreIndisponibleException(livreId);                        // → 409
             }
             pauseDeTest();
 
@@ -97,28 +113,30 @@ public class EmpruntService {
             Emprunt emprunt = new Emprunt(livre, etudiant, aujourdhui, aujourdhui.plusDays(dureeJours));
             Validateur.valider(emprunt);
             em.persist(emprunt);                                                      // → INSERT emprunt
-            em.flush();                // envoie les requêtes maintenant pour obtenir l'id généré
+            em.flush();
             return emprunt.getId();
         });
     }
 
     /**
-     * Enregistre le retour d'un livre et renvoie l'emprunt mis à jour :
-     *   1. verrouille l'emprunt (empêche un double retour simultané)
-     *   2. renseigne la date de retour et le statut
-     *   3. ré-incrémente le stock du livre
+     * Enregistre le retour d'un livre et renvoie l'emprunt mis à jour.
+     * Règles : un USER ne rend QUE ses emprunts ; un emprunt déjà rendu → 409.
+     * Le livre est protégé par @Version : deux retours simultanés du même livre → 409
+     * au lieu d'un stock faux (voir question 6.2).
      */
-    public Emprunt enregistrerRetour(Long empruntId) {
+    public Emprunt enregistrerRetour(Long empruntId, UtilisateurCourant courant) {
         Tx.inTransaction(em -> {
             Emprunt emprunt = em.find(Emprunt.class, empruntId, LockModeType.PESSIMISTIC_WRITE);
             if (emprunt == null) {
                 throw new RessourceIntrouvableException("Emprunt introuvable : id=" + empruntId);
             }
+            if (!courant.peutAgirPour(emprunt.getEtudiant().getId())) {
+                throw new AccesRefuseException("Vous ne pouvez rendre que vos propres emprunts.");
+            }
             if (emprunt.getDateRetourEffective() != null) {
-                throw new IllegalStateException("Ce livre a déjà été rendu.");
+                throw new IllegalStateException("Ce livre a déjà été rendu.");        // → 409
             }
             emprunt.setDateRetourEffective(LocalDate.now());
-            // Seuls EN_COURS et RENDU sont stockés : un retour en retard se déduit des dates
             emprunt.setStatut(Emprunt.Statut.RENDU);
 
             Livre livre = emprunt.getLivre();      // chargement LAZY : OK, on est dans la transaction

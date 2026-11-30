@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.bibliotech.model.Etudiant;
 import com.bibliotech.model.Livre;
 import com.bibliotech.model.LivreIndisponibleException;
+import com.bibliotech.security.UtilisateurCourant;
 import com.bibliotech.support.BaseDeTestH2;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -20,6 +21,8 @@ import org.junit.jupiter.api.Test;
  * puis voit 0 exemplaire : il reçoit une LivreIndisponibleException propre.
  */
 class RaceConditionH2Test extends BaseDeTestH2 {
+
+    private static final UtilisateurCourant ADMIN = new UtilisateurCourant("admin", null, true);
 
     @Test
     void deux_emprunts_simultanes_sur_le_dernier_exemplaire() throws Exception {
@@ -55,7 +58,7 @@ class RaceConditionH2Test extends BaseDeTestH2 {
                            CountDownLatch depart, List<String> resultats) {
         try {
             depart.await();
-            service.enregistrerEmprunt(livreId, etudiantId, 14);
+            service.enregistrerEmprunt(livreId, etudiantId, 14, ADMIN);
             resultats.add(nom + " : SUCCÈS");
         } catch (LivreIndisponibleException e) {
             resultats.add(nom + " : refusé (LivreIndisponibleException)");
