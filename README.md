@@ -299,9 +299,58 @@ Failsafe ne casse pas le build au milieu de la phase `integration-test`. Il lais
 l'environnement se nettoyer (arrêt du serveur, de la base...), puis il fait échouer le build
 à la phase `verify`. Avec Surefire, un test qui échoue arrête tout tout de suite.
 
+## Logs JSON (Logback)
 
+Les logs sortent en JSON, une ligne par événement (`logstash-logback-encoder`). Un outil comme
+ELK ou Loki peut ensuite filtrer par champ : `status:500`, `user:alice`...
 
+- Chaque requête produit une ligne `bibliotech.acces` : méthode, chemin, code, durée, utilisateur.
+- Chaque requête reçoit un `requestId`, présent dans tous ses logs et renvoyé dans l'en-tête
+  `X-Request-Id`. Le support retrouve ainsi toute l'histoire d'une requête.
+- Les anciens `java.util.logging` passent par Logback grâce au pont `jul-to-slf4j`.
+- En test, `logback-test.xml` garde un format texte lisible.
 
+![Logs JSON](docs/captures-tp3/19-logs-json.jpeg)
+
+### Bonus B.2 : pourquoi ne pas journaliser l'en-tête Authorization ?
+Il contient le token. Les logs sont lus et copiés par beaucoup de monde (équipe, support,
+outils externes) et gardés longtemps. Quelqu'un qui lit le token peut se faire passer pour
+l'utilisateur tant qu'il est valide. C'est aussi une donnée personnelle au sens du RGPD :
+sa fuite peut devoir être déclarée. Mon filtre ne journalise ni l'en-tête `Authorization`,
+ni les corps de requête (mot de passe du login), ni la query string. Le `X-Request-Id` fourni
+par le client est validé pour éviter l'injection de fausses lignes de log.
+
+## Test de charge (k6)
+
+Script : `load-test/livres.js`. On envoie 100 requêtes/s sur `GET /api/livres` pendant 30 s
+(3000 requêtes), à débit fixe (`constant-arrival-rate`) : si le serveur ralentit, le test ne
+ralentit pas avec lui. On se connecte une seule fois dans `setup()`. Le mot de passe est passé
+avec `-e PASSWORD=...` et n'est pas écrit dans le dépôt.
+
+Lancement : `k6 run -e PASSWORD=... load-test/livres.js`
+
+| | 1er run (serveur à froid) | Run complet suivant (à chaud) |
+|---|---|---|
+| Requêtes envoyées | 2983 (19 abandonnées) | 3001 |
+| Erreurs | 6 (0,20 %) | 0 |
+| p50 | 4,04 ms | 2,15 ms |
+| p95 | 15,32 ms | 3,12 ms |
+| p99 | 103,5 ms | 3,92 ms |
+| max | 10,16 s | 304 ms |
+
+**Analyse.** À chaud, l'API tient 100 req/s sans erreur, avec un p99 sous 4 ms. Le premier
+run montre l'effet du démarrage à froid : JIT pas encore actif, Hibernate qui prépare ses
+requêtes et ouvre ses connexions. Cela donne une queue très lente (une requête de 10 s) et
+quelques erreurs. Je regarde le p95/p99 et pas la moyenne : la moyenne du 1er run (22 ms) a
+l'air correcte et cache la requête de 10 s.
+
+**Limites.** Test fait en local (k6 et Tomcat sur la même machine, pas de réseau), sur un
+petit catalogue (6 livres), et seulement en lecture. En production, il faudrait : chauffer
+l'instance avant de lui envoyer du trafic, remplacer le pool de connexions intégré d'Hibernate
+(HikariCP), et tester aussi les écritures, par exemple des emprunts concurrents.
+
+![k6 à chaud](docs/captures-tp3/20-k6-resultats.jpeg)
+![k6 à froid](docs/captures-tp3/20b-k6-a-froid.jpeg)
 
 
 

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Journalisation de l'application : une ligne JSON par événement, sur la console (stdout).
+     En production, un agent (Filebeat, Promtail...) envoie ces lignes vers ELK / Loki. -->
+<configuration>
+
+    <!-- Propage les niveaux Logback vers java.util.logging : évite de créer des logs JUL pour rien -->
+    <contextListener class="ch.qos.logback.classic.jul.LevelChangePropagator">
+        <resetJUL>true</resetJUL>
+    </contextListener>
+
+    <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!-- Champ ajouté à chaque ligne : utile quand plusieurs applis écrivent au même endroit -->
+            <customFields>{"app":"bibliotech"}</customFields>
+            <!-- Le contenu du MDC (requestId, user...) est inclus automatiquement -->
+        </encoder>
+    </appender>
+
+    <!-- Journal des requêtes HTTP (JournalRequetesFilter) -->
+    <logger name="bibliotech.acces" level="INFO"/>
+
+    <!-- Notre code -->
+    <logger name="com.bibliotech" level="INFO"/>
+
+    <!-- Bibliothèques : seulement les avertissements, sinon on noie l'information -->
+    <logger name="org.hibernate" level="WARN"/>
+    <logger name="org.glassfish" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="JSON"/>
+    </root>
+</configuration>

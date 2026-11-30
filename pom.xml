@@ -154,6 +154,29 @@
             <version>${jersey.version}</version>
             <scope>test</scope>
         </dependency>
+                <!-- TP3 étape 9 : journalisation JSON -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>2.0.16</version>
+        </dependency>
+        <!-- Pont : les java.util.logging existants passent par Logback -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>jul-to-slf4j</artifactId>
+            <version>2.0.16</version>
+        </dependency>
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>1.5.12</version>
+        </dependency>
+        <!-- Encodeur JSON (format Logstash, compris par ELK, Loki, Datadog...) -->
+        <dependency>
+            <groupId>net.logstash.logback</groupId>
+            <artifactId>logstash-logback-encoder</artifactId>
+            <version>8.0</version>
+        </dependency>
   </dependencies>
 
   <build>
