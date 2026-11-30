@@ -24,3 +24,9 @@ et toute l'API répond 404.
 Jersey a besoin d'un moteur d'injection pour créer ses objets et remplir les `@Inject` et
 `@Context`. Ce moteur n'est plus inclus dans Jersey : `jersey-hk2` le fournit.
 Avec Quarkus, c'est ArC (son CDI) qui s'en charge ; avec Spring Boot, c'est le conteneur Spring.
+**Résultat des tests :**
+
+![Tests des endpoints JAX-RS avec curl](docs/captures-tp3/01-jaxrs-endpoints-test.png)
+
+Les quatre appels répondent en JSON : `/helloWorld`, `/params/query` avec et sans `?q=`
+(le cas sans paramètre renvoie bien `null` au lieu de planter), et `/params/path/42`.
