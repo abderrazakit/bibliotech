@@ -1,5 +1,34 @@
 # BiblioTech : TP 03, Backend REST sécurisé, testé et industrialisable
 
+BiblioTech devient une API REST en JSON, sans servlets ni JSP. Elle est sécurisée par JAAS
+(token Bearer), testée à trois niveaux, et prête pour la production : logs JSON, test de
+charge, documentation OpenAPI.
+
+## Architecture
+
+```
+Client (curl, k6, REST-Assured)
+   │  HTTP + JSON, Authorization: Bearer <token>
+   ▼
+JournalRequetesFilter   → requestId + une ligne de log par requête
+JaasAuthFilter          → JAAS : token valide ? sinon 401
+@RolesAllowed           → bon rôle ? sinon 403
+Ressources JAX-RS       → DTO, @Valid, codes HTTP          (com.bibliotech.api)
+Services                → règles métier, transactions        (com.bibliotech.service)
+Repositories            → requêtes JPA                       (com.bibliotech.repository)
+Hibernate / PostgreSQL  (H2 en mémoire pour les tests)
+```
+
+Les erreurs de toutes les couches sont transformées en JSON par deux `ExceptionMapper`.
+
+## Lancer le projet
+
+1. Créer la base : exécuter `sql/schema.sql` dans PostgreSQL (base `bibliotech`, rôle `bibliotech_app`).
+2. `mvn clean package` : construit le WAR et lance les tests rapides (Surefire).
+3. Déployer `target/bibliotech.war` sur Tomcat 10.1 (port 8081 chez moi).
+4. Tester : `curl http://localhost:8081/bibliotech/api/health`, puis les requêtes de `bibliotech.http`.
+5. `mvn clean verify` : ajoute les tests d'API de bout en bout (Failsafe).
+
 ## Partie I - Exposition REST (fondation)
 
 ## Exercice 1 : mise en place de JAX-RS
@@ -12,7 +41,6 @@ est déjà intégré. Comme BiblioTech tourne sur Tomcat depuis le début, Jerse
 remplace toute configuration dans `web.xml`. Jersey y trouve tout seul les ressources du package
 `com.bibliotech.api`, et toute l'API est rangée sous `/api`.
 
-
 ### Q1.1 : Comment Tomcat trouve `JerseyConfig` ?
 Au démarrage, Tomcat lance les « initialiseurs » présents dans les jars. `jersey-container-servlet`
 en fournit un, qui récupère toutes les classes héritant de `Application`, dont `JerseyConfig`.
@@ -24,6 +52,7 @@ et toute l'API répond 404.
 Jersey a besoin d'un moteur d'injection pour créer ses objets et remplir les `@Inject` et
 `@Context`. Ce moteur n'est plus inclus dans Jersey : `jersey-hk2` le fournit.
 Avec Quarkus, c'est ArC (son CDI) qui s'en charge ; avec Spring Boot, c'est le conteneur Spring.
+
 **Résultat des tests :**
 
 ![Tests des endpoints JAX-RS avec curl](docs/captures-tp3/01-jaxrs-endpoints-test.jpeg)
@@ -66,8 +95,8 @@ J'ai ajouté `Livre.builder()...build()`.
 - **Limites** : c'est beaucoup de code à écrire pour chaque classe, et il faut le maintenir à
   chaque nouveau champ. Avec Spring, MapStruct génère ce mapping automatiquement ; un record
   DTO avec une méthode `versEntite()` suffit souvent.
-  
-	**Résultat des tests :**
+
+**Résultat des tests :**
 
 ![Tests de l'API des livres](docs/captures-tp3/02-api-livres.jpeg)
 
@@ -103,9 +132,11 @@ et un attaquant y lit l'organisation interne du code.
 ![NullPointerException sans gestion des erreurs](docs/captures-tp3/04-npe-sans-gestion-erreurs.jpeg)
 
 **Après :**
+
 ![500 propre en JSON](docs/captures-tp3/04b-npe-avec-gestion-erreurs.jpeg)
 
 ![Erreurs 400, 404 et 409 en JSON](docs/captures-tp3/05-erreurs-400-404-409.jpeg)
+
 Toutes les requêtes de test (un exemple par code) sont dans `bibliotech.http`.
 
 ### Q3.1 : Bean Validation peut-elle vérifier qu'un `livreId` existe ?
@@ -187,6 +218,7 @@ cookie de session. Mais le serveur garde un état : la table des tokens.
    supprimer de la table. Avec un token autoporteur (JWT), c'est beaucoup plus compliqué.
 3. **Simplicité** : une simple `Map`, facile à comprendre et à tester. Mais tout est
    perdu au redémarrage de Tomcat, et tout le monde doit se reconnecter.
+
 ### Chaque requête protégée
 
 1. Le client envoie `Authorization: Bearer <token>`.
@@ -204,6 +236,7 @@ Aucune session HTTP : l'utilisateur est reconstruit à chaque requête.
 | connecté, mais sans le bon rôle (USER qui crée un livre) | 403 |
 
 ![401 et 403](docs/captures-tp3/12-securite-401-403.jpeg)
+
 ### Q5.2 : Subject, Principal, SecurityContext
 - **Subject** : la personne authentifiée, avec toutes ses étiquettes. Standard **JAAS**
   (`javax.security.auth.Subject`).
@@ -219,8 +252,8 @@ Non. Toute URL qui **commence** par « login » serait publique sans qu'on le ve
 `/api/login-history` ou `/api/loginAdmin/reset` passerait sans token. La sécurité dépendrait
 du nom d'une URL.
 **Correctif :** tout est protégé par défaut, et le filtre ne laisse passer que les méthodes
-marquées explicitement `@PermitAll` (login, health). Il regarde la méthode Java qui va
-répondre (`ResourceInfo`), pas le texte de l'URL.
+marquées explicitement `@PermitAll` (login, health, documentation). Il regarde la méthode Java
+qui va répondre (`ResourceInfo`), pas le texte de l'URL.
 
 ## Exercice 6 : règles métier sécurisées
 
@@ -238,6 +271,7 @@ service. Le service ne connaît pas JAX-RS : il lève sa propre `AccesRefuseExce
 traduite en 403 par le mapper.
 
 ![Règles métier : 403](docs/captures-tp3/14-regles-metier-403.jpeg)
+
 ### Q6.1 : Pourquoi la vérification dans le service ?
 Parce que c'est une **règle métier** (« on n'emprunte que pour soi »), pas un détail HTTP.
 Dans la ressource, elle ne protégerait que cette porte d'entrée : un batch, une autre API ou
@@ -274,7 +308,11 @@ Trois niveaux de tests :
 |---|---|---|---|
 | Unitaire | JUnit + Mockito | aucune | `LivreServiceTest` |
 | Intégration service | JUnit + H2 | H2 en mémoire | `EmpruntSecuriteH2Test`, `LivrePaginationH2Test` |
-| API de bout en bout | REST-Assured + Grizzly | H2 en mémoire | `EmpruntApiIT`, `AuthApiIT` |
+| API de bout en bout | REST-Assured + Grizzly | H2 en mémoire | `EmpruntApiIT`, `AuthApiIT`, `OpenApiIT` |
+
+`LivrePaginationH2Test` vérifie la pagination : 25 livres par pages de 10 donnent 10, 10, 5
+puis une page vide, sans doublon. Une page négative devient la page 0, et la taille est
+bornée entre 1 et 100.
 
 Les tests d'API démarrent un petit serveur Grizzly avec notre vraie `JerseyConfig`.
 Les requêtes passent donc par HTTP, le filtre JAAS, la validation et les mappers d'erreurs,
@@ -290,14 +328,38 @@ Un test de service ne voit pas ce qui se passe avant le service : le JSON, les a
 JAX-RS, `@Valid`, le filtre d'authentification, `@RolesAllowed`, les mappers d'erreurs.
 Un oubli à ce niveau (un `@RolesAllowed` manquant, un mauvais code HTTP) passerait inaperçu.
 REST-Assured teste ce que le client reçoit vraiment : le code, les en-têtes et le JSON.
+Ces tests ont d'ailleurs trouvé deux vrais défauts que mes curl ne montraient pas (voir
+« Problèmes rencontrés »).
 
-### Q9.1 : Surefire ou Failsafe ?
-- **Surefire** lance les `*Test` pendant `mvn package`. Ils sont rapides, on les lance à chaque build.
-- **Failsafe** lance les `*IT` pendant `mvn verify`. Ils sont plus lents (serveur, HTTP).
+## Partie V - Industrialisation
 
-Failsafe ne casse pas le build au milieu de la phase `integration-test`. Il laisse d'abord
-l'environnement se nettoyer (arrêt du serveur, de la base...), puis il fait échouer le build
-à la phase `verify`. Avec Surefire, un test qui échoue arrête tout tout de suite.
+## Exercice 9 : Surefire / Failsafe, logs, charge, documentation
+
+### Q9.1 : Pourquoi séparer Surefire et Failsafe ?
+Les deux sortes de tests n'ont pas le même rôle :
+- les **tests unitaires** (`*Test`, Surefire, phase `test`) sont rapides, sans serveur ni base.
+  On les lance à chaque build pour avoir un retour immédiat ;
+- les **tests d'intégration** (`*IT`, Failsafe, phase `integration-test`) testent l'API
+  complète à travers HTTP. Ils sont plus lents et ont besoin d'un environnement.
+
+Maven enchaîne les phases dans l'ordre : `test` → `package` → `pre-integration-test` →
+`integration-test` → `post-integration-test` → `verify`. Les tests d'intégration passent donc
+après la construction du WAR, et l'environnement peut être préparé avant eux et nettoyé après.
+
+**Les risques si on lance tout pendant `mvn test` :**
+- **L'environnement n'est pas prêt.** Rien n'a été démarré (serveur, base, données). Les tests
+  échouent alors que le code est bon, et l'équipe finit par ignorer les tests rouges.
+- **Rien n'est nettoyé en cas d'échec.** Surefire arrête le build dès qu'un test échoue. Un
+  serveur ou une base démarrés pour les tests restent allumés (port occupé au build suivant),
+  et les données de test restent en base. Failsafe laisse `post-integration-test` faire le
+  ménage, puis fait échouer le build à la phase `verify`.
+- **Le retour est lent.** Si des tests de plusieurs dizaines de secondes se mélangent aux tests
+  unitaires, on lance les tests moins souvent, ou on les saute avec `-DskipTests`.
+- **On ne teste pas le bon objet.** Pendant `mvn test`, le WAR n'existe pas encore. Les tests
+  d'intégration doivent vérifier ce qui sera livré.
+
+Dans ce projet, `mvn package` lance les 75 tests unitaires et H2 en quelques secondes.
+`mvn verify` lance en plus les 26 tests d'API REST-Assured.
 
 ## Logs JSON (Logback)
 
@@ -352,7 +414,6 @@ l'instance avant de lui envoyer du trafic, remplacer le pool de connexions inté
 ![k6 à chaud](docs/captures-tp3/20-k6-resultats.jpeg)
 ![k6 à froid](docs/captures-tp3/20b-k6-a-froid.jpeg)
 
-
 ## Documentation OpenAPI 3
 
 La documentation est générée par `swagger-jaxrs2-jakarta` à partir des annotations JAX-RS,
@@ -363,7 +424,7 @@ enrichies de `@Tag`, `@Operation` et `@ApiResponse`. Elle est servie par l'API :
 
 Elle décrit chaque route, ses paramètres, ses codes de réponse et le schéma d'authentification
 Bearer. Les routes protégées ont un cadenas. Pour la lire, il suffit de coller le YAML dans
-editor.swagger.io.
+editor.swagger.io. Les routes de démonstration de l'exercice 1 sont masquées (`@Hidden`).
 
 Notre filtre JAAS refuse par défaut tout ce qui n'est pas `@PermitAll`. La doc est donc rendue
 publique explicitement, par une sous-classe `OpenApiPublicResource`. En production, je la
@@ -372,16 +433,51 @@ complète de l'API.
 
 ![OpenAPI](docs/captures-tp3/21-openapi-swagger-editor.jpeg)
 
+## Problèmes rencontrés et solutions
 
+**`@Valid` sans effet.** Au début, un DTO invalide passait quand même. Jersey ne lance pas
+Bean Validation tout seul : il faut le module `jersey-bean-validation`. Une fois ajouté, les
+erreurs sont revenues en 400.
 
+**Mauvais scopes Maven.** `jakartaee-web-api` en `provided` cachait des bibliothèques dont
+Jersey avait besoin au moment de l'exécution, et Yasson (JSON-B) était en `test`, donc absent
+du WAR. Résultat : des erreurs au démarrage ou à la sérialisation JSON. Solution : ne garder
+que `jakarta.servlet-api` en `provided` (Tomcat le fournit), et laisser Yasson arriver
+normalement avec `jersey-media-json-binding`.
 
+**`Map.of` et les valeurs `null`.** Dans `/params/query`, sans `?q=`, la réponse plantait :
+`Map.of` refuse les valeurs `null`. J'utilise une `LinkedHashMap`, qui les accepte.
 
+**Table `utilisateur` introuvable.** J'avais modifié `schema.sql` dans Eclipse sans l'exécuter
+dans pgAdmin : la base ne changeait pas. Plus tard, un vieux script resté dans pgAdmin voulait
+supprimer `etudiant` avant `utilisateur`, ce que la clé étrangère interdit. Comme pgAdmin
+exécute tout dans une seule transaction, rien n'avait été modifié. Leçon : exécuter le script
+à jour, et supprimer les tables dans l'ordre inverse des dépendances.
 
+**Tokens refusés après un redémarrage.** Après un redémarrage de Tomcat, mes anciens tokens
+donnaient 401. Ce n'était pas un bug : le `TokenStore` est en mémoire et se vide au
+redémarrage (voir Q5.1). Il suffit de se reconnecter.
 
+**Tests d'API : tout en 404.** J'avais démarré le serveur de test sur `.../api/`, alors que
+`JerseyConfig` porte déjà `@ApplicationPath("/api")`. Les ressources étaient donc sous
+`/api/api/...`. Correction : démarrer le serveur à la racine et laisser `@ApplicationPath`
+ajouter `/api`, comme sous Tomcat.
 
+**415 sur `POST /emprunts/{id}/retour`.** `@Consumes(JSON)` sur la classe s'appliquait aussi
+à cette route sans corps. REST-Assured envoie un `Content-Type` form-urlencoded par défaut, et
+Jersey refusait. Correction : `@Consumes(WILDCARD)` sur `retour()`. Le test a trouvé un vrai
+défaut que curl ne montrait pas.
 
+**`/health` en 503 dans les tests.** Le contrôle utilisait une requête propre à PostgreSQL,
+qui échoue sous H2. Maintenant, il interroge le pilote JDBC (`isValid`,
+`getDatabaseProductName`) : ça marche sur toutes les bases. Comme l'endpoint est public, il ne
+renvoie pas la version de la base (information utile à un attaquant).
 
+**Erreurs au premier test de charge.** Le premier run k6 avait 6 erreurs et une requête de
+10 s. En relançant, tout était propre : c'était le démarrage à froid de la JVM et d'Hibernate
+(voir l'analyse k6).
 
-
-
-
+**OpenAPI : mauvaise URL de serveur.** Swagger ajoute le `@ApplicationPath("/api")` aux
+chemins (`/api/livres`). J'avais aussi mis `/api` dans l'URL du serveur, ce qui donnait
+`/bibliotech/api/api/livres` dans la doc. Le test `OpenApiIT` l'a détecté : l'URL du serveur
+est maintenant `/bibliotech`. J'ai aussi masqué les routes de démonstration de l'exercice 1.
