@@ -11,32 +11,82 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <jersey.version>3.1.8</jersey.version>
   </properties>
 
   <dependencies>
-    <!-- API Jakarta EE 10 : fournie par Tomcat à l'exécution -->
+    <!-- ===== Serveur ===== -->
+    <!-- API Servlet uniquement (fournie par Tomcat). On n'utilise plus jakartaee-web-api :
+         en "provided", elle retirait du WAR les API dont Jersey a besoin (JAX-RS, JSON-B, CDI). -->
     <dependency>
-      <groupId>jakarta.platform</groupId>
-      <artifactId>jakarta.jakartaee-web-api</artifactId>
-      <version>10.0.0</version>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <version>6.0.0</version>
       <scope>provided</scope>
     </dependency>
 
-    <!-- Driver JDBC PostgreSQL : embarqué dans le WAR -->
+    <!-- ===== TP3 : JAX-RS avec Jersey ===== -->
+    <!-- Intègre Jersey dans Tomcat (servlet + découverte automatique de @ApplicationPath) -->
+    <dependency>
+      <groupId>org.glassfish.jersey.containers</groupId>
+      <artifactId>jersey-container-servlet</artifactId>
+      <version>${jersey.version}</version>
+    </dependency>
+    <!-- Moteur d'injection de dépendances utilisé par Jersey (HK2) -->
+    <dependency>
+      <groupId>org.glassfish.jersey.inject</groupId>
+      <artifactId>jersey-hk2</artifactId>
+      <version>${jersey.version}</version>
+    </dependency>
+    <!-- Conversion Java <-> JSON avec JSON-B (implémentation Yasson, amenée automatiquement) -->
+    <dependency>
+      <groupId>org.glassfish.jersey.media</groupId>
+      <artifactId>jersey-media-json-binding</artifactId>
+      <version>${jersey.version}</version>
+    </dependency>
+
+    <!-- ===== Base de données ===== -->
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
       <version>42.7.4</version>
     </dependency>
 
-    <!-- Tests unitaires : uniquement pour les tests, jamais dans le WAR -->
+    <!-- ===== TP2 : JPA / Hibernate (Tomcat ne fournit pas ces API : elles vont dans le WAR) ===== -->
     <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter</artifactId>
-      <version>5.11.3</version>
-      <scope>test</scope>
+      <groupId>jakarta.persistence</groupId>
+      <artifactId>jakarta.persistence-api</artifactId>
+      <version>3.1.0</version>
     </dependency>
-        <!-- JSTL 3.0 : API + implémentation (Tomcat ne la fournit pas) -->
+    <dependency>
+      <groupId>jakarta.transaction</groupId>
+      <artifactId>jakarta.transaction-api</artifactId>
+      <version>2.0.1</version>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.validation</groupId>
+      <artifactId>jakarta.validation-api</artifactId>
+      <version>3.0.2</version>
+    </dependency>
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-core</artifactId>
+      <version>6.5.2.Final</version>
+    </dependency>
+    <dependency>
+      <groupId>org.hibernate.validator</groupId>
+      <artifactId>hibernate-validator</artifactId>
+      <version>8.0.1.Final</version>
+    </dependency>
+    <!-- Byte Buddy : utilisé par Hibernate à l'exécution (proxys LAZY) ET par Mockito.
+         Version récente imposée pour le JDK 25. Pas de scope test : il doit aller dans le WAR. -->
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy</artifactId>
+      <version>1.18.7</version>
+    </dependency>
+
+    <!-- ===== Temporaire (TP2) : servlets/JSP et diagnostic, supprimés à l'étape 2 ===== -->
     <dependency>
       <groupId>jakarta.servlet.jsp.jstl</groupId>
       <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
@@ -47,39 +97,30 @@
       <artifactId>jakarta.servlet.jsp.jstl</artifactId>
       <version>3.0.1</version>
     </dependency>
-	    <!-- ===== TP2 : JPA / Hibernate ===== -->
-	<!-- Tomcat ne fournit pas ces API : pas de scope provided, elles vont dans le WAR -->
-	<dependency>
-	    <groupId>jakarta.persistence</groupId>
-	    <artifactId>jakarta.persistence-api</artifactId>
-	    <version>3.1.0</version>
-	</dependency>
-	<dependency>
-	    <groupId>jakarta.transaction</groupId>
-	    <artifactId>jakarta.transaction-api</artifactId>
-	    <version>2.0.1</version>
-	</dependency>
-	<dependency>
-	    <groupId>jakarta.validation</groupId>
-	    <artifactId>jakarta.validation-api</artifactId>
-	    <version>3.0.2</version>
-	</dependency>
-	
-	<!-- Implémentation Hibernate ORM 6 -->
-	<dependency>
-	    <groupId>org.hibernate.orm</groupId>
-	    <artifactId>hibernate-core</artifactId>
-	    <version>6.5.2.Final</version>
-	</dependency>
-	
-	<!-- Bean Validation : Hibernate Validator -->
-	<dependency>
-	    <groupId>org.hibernate.validator</groupId>
-	    <artifactId>hibernate-validator</artifactId>
-	    <version>8.0.1.Final</version>
-	</dependency>
-	    <!-- ===== TP2 : tests ===== -->
-    <!-- Mockito : faux objets (mocks) pour les tests unitaires -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.18.2</version>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.datatype</groupId>
+      <artifactId>jackson-datatype-jsr310</artifactId>
+      <version>2.18.2</version>
+    </dependency>
+
+    <!-- ===== Tests ===== -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.11.3</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy-agent</artifactId>
+      <version>1.18.7</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.mockito</groupId>
       <artifactId>mockito-core</artifactId>
@@ -92,56 +133,26 @@
       <version>5.18.0</version>
       <scope>test</scope>
     </dependency>
-    <!-- AssertJ : assertThat(...) lisibles, utilisés dans le sujet -->
     <dependency>
       <groupId>org.assertj</groupId>
       <artifactId>assertj-core</artifactId>
       <version>3.27.3</version>
       <scope>test</scope>
     </dependency>
-    <!-- H2 : base de données en mémoire pour les tests d'intégration -->
     <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
       <version>2.3.232</version>
       <scope>test</scope>
     </dependency>
-    <!-- Moteur EL : Hibernate valide les entités au persist ; hors de Tomcat il faut le fournir -->
+    <!-- Moteur EL : Hibernate Validator en a besoin hors de Tomcat (tests) -->
     <dependency>
       <groupId>org.glassfish.expressly</groupId>
       <artifactId>expressly</artifactId>
       <version>5.0.0</version>
       <scope>test</scope>
     </dependency>
-            <!-- Byte Buddy : utilisé par Hibernate à l'exécution (proxys LAZY) ET par Mockito.
-         Version récente imposée pour le JDK 25. Pas de scope test : il doit aller dans le WAR. -->
-    <dependency>
-      <groupId>net.bytebuddy</groupId>
-      <artifactId>byte-buddy</artifactId>
-      <version>1.18.7</version>
-    </dependency>
-    <!-- Implémentation JSON-B : jakartaee-web-api (provided) met l'API JSON-B sur le
-         classpath des tests, Hibernate essaie alors de l'utiliser au démarrage -->
-    <dependency>
-      <groupId>org.eclipse</groupId>
-      <artifactId>yasson</artifactId>
-      <version>3.0.4</version>
-      <scope>test</scope>
-    </dependency>
-        <!-- Exercice 7.3 : Jackson (transformation d'objets Java en JSON) -->
-    <dependency>
-      <groupId>com.fasterxml.jackson.core</groupId>
-      <artifactId>jackson-databind</artifactId>
-      <version>2.18.2</version>
-    </dependency>
-    <!-- Support des dates Java (LocalDate) par Jackson -->
-    <dependency>
-      <groupId>com.fasterxml.jackson.datatype</groupId>
-      <artifactId>jackson-datatype-jsr310</artifactId>
-      <version>2.18.2</version>
-    </dependency>
   </dependencies>
-  
 
   <build>
     <finalName>bibliotech</finalName>
