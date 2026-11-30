@@ -9,9 +9,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.bibliotech.model.Livre;
+import com.bibliotech.model.RessourceIntrouvableException;
 import com.bibliotech.model.ValidationException;
 import com.bibliotech.repository.EmpruntRepository;
 import com.bibliotech.repository.LivreRepository;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,15 +29,17 @@ class LivreServiceTest {
 
     @InjectMocks LivreService service;     // construit avec les 2 mocks
 
+    private final Livre livre = new Livre("Clean Code", "Martin", 2008, 2);
+
     @Test
     void creer_initialise_les_disponibles_au_total_puis_enregistre() {
-        Livre livre = new Livre("Effective Java", "Bloch", 2018, 3, 0);   // disponibles faux exprès
+        Livre nouveau = new Livre("Effective Java", "Bloch", 2018, 3, 0);   // disponibles faux exprès
         when(livreRepository.save(any(Livre.class))).thenAnswer(appel -> appel.getArgument(0));
 
-        service.creer(livre);
+        service.creer(nouveau);
 
-        assertThat(livre.getExemplairesDisponibles()).isEqualTo(3);       // règle métier appliquée
-        verify(livreRepository).save(livre);
+        assertThat(nouveau.getExemplairesDisponibles()).isEqualTo(3);       // règle métier appliquée
+        verify(livreRepository).save(nouveau);
     }
 
     @Test
@@ -45,11 +49,22 @@ class LivreServiceTest {
         assertThatThrownBy(() -> service.creer(invalide))
                 .isInstanceOf(ValidationException.class);
 
-        verify(livreRepository, never()).save(any());                    // rien n'est enregistré
+        verify(livreRepository, never()).save(any());                      // rien n'est enregistré
+    }
+
+    @Test
+    void supprimer_un_livre_inexistant_renvoie_introuvable() {
+        when(livreRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.supprimer(99L))
+                .isInstanceOf(RessourceIntrouvableException.class);
+
+        verify(livreRepository, never()).deleteById(anyLong());
     }
 
     @Test
     void supprimer_refuse_un_livre_qui_a_des_emprunts() {
+        when(livreRepository.findById(5L)).thenReturn(Optional.of(livre));
         when(empruntRepository.compterPourLivre(5L)).thenReturn(2L);
 
         assertThatThrownBy(() -> service.supprimer(5L))
@@ -61,6 +76,7 @@ class LivreServiceTest {
 
     @Test
     void supprimer_un_livre_sans_emprunt_appelle_le_repository() {
+        when(livreRepository.findById(5L)).thenReturn(Optional.of(livre));
         when(empruntRepository.compterPourLivre(5L)).thenReturn(0L);
 
         service.supprimer(5L);

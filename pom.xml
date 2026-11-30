@@ -41,6 +41,12 @@
       <artifactId>jersey-media-json-binding</artifactId>
       <version>${jersey.version}</version>
     </dependency>
+    <!-- Exercice 3 : sans ce module, Jersey ignore @Valid sur les paramètres des ressources -->
+    <dependency>
+      <groupId>org.glassfish.jersey.ext</groupId>
+      <artifactId>jersey-bean-validation</artifactId>
+      <version>${jersey.version}</version>
+    </dependency>
 
     <!-- ===== Base de données ===== -->
     <dependency>

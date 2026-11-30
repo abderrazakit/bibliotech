@@ -78,3 +78,58 @@ un header `Location` qui pointe vers le nouveau livre, et le PUT répond **200**
 
 L'emprunt répond **201** avec son `Location`, la liste affiche le statut calculé (`EN_RETARD`
 quand la date est dépassée), le retour répond **200** et la suppression d'un livre **204**.
+
+## Partie II - Validation, erreurs et robustesse
+
+## Exercices 3 et 4 : validation et gestion des erreurs
+
+Toutes les erreurs répondent maintenant en JSON, avec le bon code HTTP :
+
+| Code | Quand |
+|---|---|
+| 400 | DTO invalide, JSON mal formé, corps absent |
+| 404 | livre, étudiant ou emprunt inexistant |
+| 409 | livre indisponible, emprunt déjà rendu, livre qui a des emprunts |
+| 500 | bug imprévu (trace dans les logs, rien d'exposé au client) |
+
+Deux mappers suffisent : un pour Bean Validation (`ConstraintViolationMapper`), et un seul
+pour tout le reste (`ApiExceptionMapper`). Il choisit le code avec un `switch` sur le type
+d'exception : la règle se lit en un coup d'œil, et rien ne passe à travers grâce au `default`.
+
+**Douleur volontaire :** avant ces mappers, une `NullPointerException` dans `EmpruntService`
+renvoyait une page HTML de Tomcat avec toute la stack trace. Un client ne peut rien en faire,
+et un attaquant y lit l'organisation interne du code.
+
+![NullPointerException sans gestion des erreurs](docs/captures-tp3/04-npe-sans-gestion-erreurs.jpeg)
+
+**Après :**
+![500 propre en JSON](docs/captures-tp3/04b-npe-avec-gestion-erreurs.jpeg)
+
+![Erreurs 400, 404 et 409 en JSON](docs/captures-tp3/05-erreurs-400-404-409.jpeg)
+Toutes les requêtes de test (un exemple par code) sont dans `bibliotech.http`.
+
+### Q3.1 : Bean Validation peut-elle vérifier qu'un `livreId` existe ?
+Non. Bean Validation regarde seulement la forme de la donnée (pas nulle, positive...). Elle n'a
+pas accès à la base. La vérification se fait dans le **service** : c'est lui qui lit le livre
+dans la transaction, et il sait de toute façon s'il l'a trouvé. La faire dans la ressource
+obligerait à dupliquer la logique et à interroger la base une fois de plus. La mettre dans le
+repository y ajouterait une règle métier, alors qu'il ne doit faire que des requêtes.
+
+### Q4.1 : 401 ou 403 ?
+- **401 Unauthorized** : « je ne sais pas qui tu es ». Le token est absent, faux ou expiré.
+  Exemple : appeler `GET /api/livres` sans header `Authorization`.
+  Le client doit **se reconnecter** (retour à l'écran de login), puis réessayer.
+- **403 Forbidden** : « je sais qui tu es, mais tu n'as pas le droit ». Exemple : Alice,
+  connectée en USER, essaie de créer un livre.
+  Le client doit **abandonner** : se reconnecter ou réessayer ne changera rien.
+
+
+
+
+
+
+
+
+
+
+

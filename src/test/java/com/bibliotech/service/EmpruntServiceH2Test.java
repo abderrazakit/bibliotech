@@ -7,6 +7,7 @@ import com.bibliotech.model.Emprunt;
 import com.bibliotech.model.Etudiant;
 import com.bibliotech.model.Livre;
 import com.bibliotech.model.LivreIndisponibleException;
+import com.bibliotech.model.RessourceIntrouvableException;
 import com.bibliotech.support.BaseDeTestH2;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +53,7 @@ class EmpruntServiceH2Test extends BaseDeTestH2 {
     @Test
     void etudiant_inconnu_est_refuse_et_le_stock_ne_bouge_pas() {
         assertThatThrownBy(() -> service.enregistrerEmprunt(livre.getId(), 999_999L, 14))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(RessourceIntrouvableException.class);
 
         assertThat(stock(livre.getId())).isEqualTo(3);
         assertThat(empruntRepository.compterPourLivre(livre.getId())).isZero();
@@ -68,12 +69,11 @@ class EmpruntServiceH2Test extends BaseDeTestH2 {
     void retour_reincremente_le_stock_et_marque_l_emprunt_rendu() {
         Long id = service.enregistrerEmprunt(livre.getId(), alice.getId(), 14);
 
-        service.enregistrerRetour(id);
+        Emprunt rendu = service.enregistrerRetour(id);
 
         assertThat(stock(livre.getId())).isEqualTo(3);
-        Emprunt emprunt = empruntRepository.findById(id).orElseThrow();
-        assertThat(emprunt.getStatut()).isEqualTo(Emprunt.Statut.RENDU);
-        assertThat(emprunt.getDateRetourEffective()).isEqualTo(LocalDate.now());
+        assertThat(rendu.getStatut()).isEqualTo(Emprunt.Statut.RENDU);
+        assertThat(rendu.getDateRetourEffective()).isEqualTo(LocalDate.now());
     }
 
     @Test

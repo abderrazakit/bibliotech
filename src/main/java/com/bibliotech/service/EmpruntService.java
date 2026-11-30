@@ -5,6 +5,7 @@ import com.bibliotech.model.Etudiant;
 import com.bibliotech.model.Livre;
 import com.bibliotech.model.LivreIndisponibleException;
 import com.bibliotech.model.PenaliteCalculator;
+import com.bibliotech.model.RessourceIntrouvableException;
 import com.bibliotech.persistence.Tx;
 import com.bibliotech.repository.EmpruntRepository;
 import jakarta.persistence.LockModeType;
@@ -31,17 +32,17 @@ public class EmpruntService {
 
     // ===================== Lecture =====================
 
-    /** TP3 : tous les emprunts (réservé à l'ADMIN à partir de l'étape 6). */
+    /** Tous les emprunts (réservé à l'ADMIN à partir de l'étape 7). */
     public List<Emprunt> listerTous() {
         return empruntRepository.findAll();
     }
 
-    /** TP3 : les emprunts d'un étudiant. */
+    /** Les emprunts d'un étudiant. */
     public List<Emprunt> listerPourEtudiant(Long etudiantId) {
         return empruntRepository.findPourEtudiant(etudiantId);
     }
 
-    /** TP3 : un emprunt avec son livre et son étudiant (prêt à être converti en DTO). */
+    /** Un emprunt avec son livre et son étudiant (prêt à être converti en DTO). */
     public Optional<Emprunt> chercher(Long id) {
         return empruntRepository.findByIdAvecDetails(id);
     }
@@ -70,7 +71,7 @@ public class EmpruntService {
      * Tout dans UNE transaction : tout réussit ou tout est annulé.
      */
     public Long enregistrerEmprunt(Long livreId, Long etudiantId, int dureeJours) {
-        if (dureeJours <= 0) {
+    	if (dureeJours <= 0) {
             throw new IllegalArgumentException("La durée d'emprunt doit être positive.");
         }
         return Tx.inTransaction(em -> {
@@ -80,10 +81,10 @@ public class EmpruntService {
             Etudiant etudiant = em.find(Etudiant.class, etudiantId);
 
             if (livre == null) {
-                throw new IllegalArgumentException("Livre inconnu.");
+                throw new RessourceIntrouvableException("Livre introuvable : id=" + livreId);
             }
             if (etudiant == null) {
-                throw new IllegalArgumentException("Étudiant inconnu.");
+                throw new RessourceIntrouvableException("Étudiant introuvable : id=" + etudiantId);
             }
             if (livre.getExemplairesDisponibles() <= 0) {
                 throw new LivreIndisponibleException(livreId);
@@ -111,7 +112,7 @@ public class EmpruntService {
         Tx.inTransaction(em -> {
             Emprunt emprunt = em.find(Emprunt.class, empruntId, LockModeType.PESSIMISTIC_WRITE);
             if (emprunt == null) {
-                throw new IllegalArgumentException("Emprunt inconnu.");
+                throw new RessourceIntrouvableException("Emprunt introuvable : id=" + empruntId);
             }
             if (emprunt.getDateRetourEffective() != null) {
                 throw new IllegalStateException("Ce livre a déjà été rendu.");

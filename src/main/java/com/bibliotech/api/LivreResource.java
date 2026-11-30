@@ -7,6 +7,7 @@ import com.bibliotech.model.Livre;
 import com.bibliotech.service.LivreService;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -28,12 +29,12 @@ import java.util.List;
 
 /**
  * Ressource REST du catalogue. Aucune logique métier ici : HTTP + DTO + codes de retour,
- * tout le reste est délégué à LivreService.
+ * tout le reste est délégué à LivreService. Les erreurs sont traduites par les mappers.
  *  GET    /api/livres?q=&page=&size=   liste paginée + recherche      200
  *  GET    /api/livres/{id}             détail                         200 / 404
- *  POST   /api/livres                  création                       201 + Location
- *  PUT    /api/livres/{id}             mise à jour intégrale          200
- *  DELETE /api/livres/{id}             suppression                    204
+ *  POST   /api/livres                  création                       201 + Location / 400
+ *  PUT    /api/livres/{id}             mise à jour intégrale          200 / 400 / 404
+ *  DELETE /api/livres/{id}             suppression                    204 / 404 / 409
  */
 @Path("/livres")
 @Produces(MediaType.APPLICATION_JSON)
@@ -57,11 +58,11 @@ public class LivreResource {
     @Path("/{id}")
     public LivreReadDTO get(@PathParam("id") long id) {
         return LivreReadDTO.from(service.chercher(id)
-                .orElseThrow(() -> new NotFoundException("livre id=" + id)));
+                .orElseThrow(() -> new NotFoundException("Livre introuvable : id=" + id)));
     }
 
     @POST
-    public Response create(@Valid LivreCreateDTO dto, @Context UriInfo uri) {
+    public Response create(@Valid @NotNull LivreCreateDTO dto, @Context UriInfo uri) {
         Livre cree = service.creer(dto.versEntite());
         // Location : l'adresse de la nouvelle ressource, ex. http://.../api/livres/7
         URI location = uri.getAbsolutePathBuilder().path(String.valueOf(cree.getId())).build();
@@ -72,7 +73,7 @@ public class LivreResource {
 
     @PUT
     @Path("/{id}")
-    public LivreReadDTO update(@PathParam("id") long id, @Valid LivreUpdateDTO dto) {
+    public LivreReadDTO update(@PathParam("id") long id, @Valid @NotNull LivreUpdateDTO dto) {
         return LivreReadDTO.from(service.modifier(id, dto.versEntite()));
     }
 

@@ -2,6 +2,7 @@ package com.bibliotech.service;
 
 import com.bibliotech.model.Livre;
 import com.bibliotech.model.LivreAvecEmprunts;
+import com.bibliotech.model.RessourceIntrouvableException;
 import com.bibliotech.persistence.Tx;
 import com.bibliotech.repository.EmpruntRepository;
 import com.bibliotech.repository.LivreRepository;
@@ -32,7 +33,7 @@ public class LivreService {
         return livreRepository.findAll();
     }
 
-    /** TP3 : une page du catalogue. */
+    /** Une page du catalogue. */
     public List<Livre> lister(int page, int size) {
         return livreRepository.findAll(pageValide(page), tailleValide(size));
     }
@@ -44,7 +45,7 @@ public class LivreService {
         return livreRepository.rechercher(motCle.strip());
     }
 
-    /** TP3 : une page de résultats de recherche (titre ou auteur). */
+    /** Une page de résultats de recherche (titre ou auteur). */
     public List<Livre> rechercher(String motCle, int page, int size) {
         if (motCle == null || motCle.isBlank()) {
             return lister(page, size);
@@ -82,7 +83,7 @@ public class LivreService {
         return Tx.inTransaction(em -> {
             Livre livre = em.find(Livre.class, id);
             if (livre == null) {
-                throw new IllegalArgumentException("Livre introuvable : " + id);
+                throw new RessourceIntrouvableException("Livre introuvable : id=" + id);
             }
             livre.setTitre(nouvellesValeurs.getTitre());
             livre.setAuteur(nouvellesValeurs.getAuteur());
@@ -99,8 +100,15 @@ public class LivreService {
         Validateur.valider(livre);
     }
 
-    /** Suppression refusée si le livre a un historique d'emprunts. */
+    /**
+     * Suppression :
+     *  - livre inexistant           → 404 (RessourceIntrouvableException)
+     *  - livre avec des emprunts    → 409 (IllegalStateException), l'historique est conservé
+     */
     public void supprimer(Long id) {
+        if (livreRepository.findById(id).isEmpty()) {
+            throw new RessourceIntrouvableException("Livre introuvable : id=" + id);
+        }
         if (empruntRepository.compterPourLivre(id) > 0) {
             throw new IllegalStateException("Impossible de supprimer ce livre : il fait l'objet d'emprunts.");
         }

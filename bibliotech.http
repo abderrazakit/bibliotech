@@ -1,0 +1,122 @@
+### ============================================================
+### BiblioTech API : une requête par code HTTP attendu
+### À exécuter avec VS Code + extension "REST Client"
+### ============================================================
+
+@baseUrl = http://localhost:8081/bibliotech/api
+
+### ---------- 200 OK ----------
+
+### 200 : état du service
+GET {{baseUrl}}/health
+
+### 200 : liste paginée du catalogue
+GET {{baseUrl}}/livres?page=0&size=5
+
+### 200 : recherche par auteur
+GET {{baseUrl}}/livres?q=bloch
+
+### 200 : détail d'un livre
+GET {{baseUrl}}/livres/1
+
+### ---------- 201 Created (+ header Location) ----------
+
+### 201 : créer un livre
+# @name creationLivre
+POST {{baseUrl}}/livres
+Content-Type: application/json
+
+{
+  "titre": "Refactoring",
+  "auteur": "Martin Fowler",
+  "anneePublication": 2018,
+  "exemplairesTotal": 2
+}
+
+### 201 : emprunter un livre (Design Patterns, étudiant 1)
+# @name creationEmprunt
+POST {{baseUrl}}/emprunts
+Content-Type: application/json
+
+{
+  "livreId": 3,
+  "etudiantId": 1,
+  "dureeJours": 14
+}
+
+### 200 : rendre l'emprunt qu'on vient de créer
+POST {{baseUrl}}/emprunts/{{creationEmprunt.response.body.id}}/retour
+
+### ---------- 204 No Content ----------
+
+### 204 : supprimer le livre qu'on vient de créer (aucun emprunt)
+DELETE {{baseUrl}}/livres/{{creationLivre.response.body.id}}
+
+### ---------- 400 Bad Request ----------
+
+### 400 : DTO invalide (titre vide, année trop ancienne, total négatif)
+POST {{baseUrl}}/livres
+Content-Type: application/json
+
+{
+  "titre": "",
+  "auteur": "Test",
+  "anneePublication": 1200,
+  "exemplairesTotal": -1
+}
+
+### 400 : JSON mal formé
+POST {{baseUrl}}/livres
+Content-Type: application/json
+
+{ "titre": "Oubli de guillemet, }
+
+### 400 : corps absent
+POST {{baseUrl}}/emprunts
+Content-Type: application/json
+
+### 400 : durée d'emprunt hors limites (1 à 60 jours)
+POST {{baseUrl}}/emprunts
+Content-Type: application/json
+
+{
+  "livreId": 1,
+  "etudiantId": 1,
+  "dureeJours": 90
+}
+
+### ---------- 404 Not Found ----------
+
+### 404 : livre inexistant
+GET {{baseUrl}}/livres/999
+
+### 404 : emprunt d'un livre inexistant
+POST {{baseUrl}}/emprunts
+Content-Type: application/json
+
+{
+  "livreId": 999,
+  "etudiantId": 1,
+  "dureeJours": 14
+}
+
+### 404 : supprimer un livre inexistant
+DELETE {{baseUrl}}/livres/999
+
+### ---------- 409 Conflict ----------
+
+### 409 : livre indisponible (Les Misérables, 0 exemplaire)
+POST {{baseUrl}}/emprunts
+Content-Type: application/json
+
+{
+  "livreId": 5,
+  "etudiantId": 1,
+  "dureeJours": 14
+}
+
+### 409 : supprimer un livre qui a des emprunts (Clean Code)
+DELETE {{baseUrl}}/livres/2
+
+### 409 : rendre un emprunt déjà rendu (l'emprunt 3 est RENDU dans les données de démo)
+POST {{baseUrl}}/emprunts/3/retour

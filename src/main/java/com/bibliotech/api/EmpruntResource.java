@@ -5,6 +5,7 @@ import com.bibliotech.api.dto.EmpruntReadDTO;
 import com.bibliotech.service.EmpruntService;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
@@ -24,9 +25,9 @@ import java.util.List;
  * Ressource REST des emprunts.
  *  GET  /api/emprunts                 liste                    200
  *  GET  /api/emprunts/{id}            détail                   200 / 404
- *  POST /api/emprunts                 emprunter un livre       201 + Location
- *  POST /api/emprunts/{id}/retour     enregistrer le retour    200
- * Étape 2 : pas encore de sécurité (ajoutée aux étapes 6 et 7).
+ *  POST /api/emprunts                 emprunter un livre       201 + Location / 400 / 404 / 409
+ *  POST /api/emprunts/{id}/retour     enregistrer le retour    200 / 404 / 409
+ * Pas encore de sécurité (ajoutée aux étapes 6 et 7).
  */
 @Path("/emprunts")
 @Produces(MediaType.APPLICATION_JSON)
@@ -45,11 +46,11 @@ public class EmpruntResource {
     @Path("/{id}")
     public EmpruntReadDTO get(@PathParam("id") long id) {
         return EmpruntReadDTO.from(service.chercher(id)
-                .orElseThrow(() -> new NotFoundException("emprunt id=" + id)));
+                .orElseThrow(() -> new NotFoundException("Emprunt introuvable : id=" + id)));
     }
 
     @POST
-    public Response create(@Valid EmpruntCreateDTO dto, @Context UriInfo uri) {
+    public Response create(@Valid @NotNull EmpruntCreateDTO dto, @Context UriInfo uri) {
         Long id = service.enregistrerEmprunt(dto.livreId(), dto.etudiantId(), dto.dureeJours());
         URI location = uri.getAbsolutePathBuilder().path(String.valueOf(id)).build();
         return Response.created(location)
