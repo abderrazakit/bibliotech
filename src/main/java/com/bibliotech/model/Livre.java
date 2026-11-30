@@ -1,6 +1,5 @@
 package com.bibliotech.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
@@ -11,7 +10,7 @@ import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Entité JPA mappée sur la table "livre". */
+/** Entité JPA mappée sur la table "livre". Jamais exposée directement par l'API (voir les DTO). */
 @Entity
 @Table(name = "livre")
 public class Livre {
@@ -47,9 +46,7 @@ public class Livre {
     /**
      * Côté inverse de la relation : la clé étrangère est dans "emprunt".
      * Pas de cascade : supprimer un livre ne doit pas effacer son historique d'emprunts.
-     * @JsonIgnore (exercice 7.3) : casse le cycle Livre → emprunts → livre → ... en JSON.
      */
-    @JsonIgnore
     @OneToMany(mappedBy = "livre", fetch = FetchType.LAZY)
     private List<Emprunt> emprunts = new ArrayList<>();
 
@@ -70,16 +67,64 @@ public class Livre {
         this.exemplairesDisponibles = exemplairesDisponibles;
     }
 
-    // ===== Règles qui portent sur plusieurs champs (Bean Validation) =====
-    // @JsonIgnore : ce sont des règles de validation, pas des données à exposer en JSON
+    // ===== Pattern Builder (exercice 2.6) =====
 
-    @JsonIgnore
+    /** Point d'entrée : Livre.builder().titre("...").auteur("...")...build() */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Construit un Livre étape par étape, avec des méthodes nommées.
+     * Plus lisible qu'un constructeur à 5 paramètres dont 3 sont des int.
+     */
+    public static final class Builder {
+        private String titre;
+        private String auteur;
+        private int anneePublication;
+        private int exemplairesTotal;
+        private Integer exemplairesDisponibles;      // null = égal au total
+
+        private Builder() {}
+
+        public Builder titre(String titre) {
+            this.titre = titre;
+            return this;
+        }
+
+        public Builder auteur(String auteur) {
+            this.auteur = auteur;
+            return this;
+        }
+
+        public Builder anneePublication(int anneePublication) {
+            this.anneePublication = anneePublication;
+            return this;
+        }
+
+        public Builder exemplairesTotal(int exemplairesTotal) {
+            this.exemplairesTotal = exemplairesTotal;
+            return this;
+        }
+
+        public Builder exemplairesDisponibles(int exemplairesDisponibles) {
+            this.exemplairesDisponibles = exemplairesDisponibles;
+            return this;
+        }
+
+        public Livre build() {
+            int disponibles = exemplairesDisponibles != null ? exemplairesDisponibles : exemplairesTotal;
+            return new Livre(titre, auteur, anneePublication, exemplairesTotal, disponibles);
+        }
+    }
+
+    // ===== Règles qui portent sur plusieurs champs (Bean Validation) =====
+
     @AssertTrue(message = "L'année doit être comprise entre 1500 et l'année en cours.")
     public boolean isAnneeNonFuture() {
         return anneePublication <= Year.now().getValue();
     }
 
-    @JsonIgnore
     @AssertTrue(message = "Les exemplaires disponibles ne peuvent pas dépasser le nombre total.")
     public boolean isDisponiblesCoherents() {
         return exemplairesDisponibles <= exemplairesTotal;

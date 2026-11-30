@@ -9,6 +9,7 @@ import java.util.Optional;
 
 public class EmpruntRepository implements JpaRepository<Emprunt, Long> {
 
+    /** Tous les emprunts, avec livre et étudiant chargés (JOIN FETCH). */
     @Override
     public List<Emprunt> findAll() {
         try (var em = JpaUtil.newEntityManager()) {
@@ -26,6 +27,36 @@ public class EmpruntRepository implements JpaRepository<Emprunt, Long> {
     public Optional<Emprunt> findById(Long id) {
         try (var em = JpaUtil.newEntityManager()) {
             return Optional.ofNullable(em.find(Emprunt.class, id));
+        }
+    }
+
+    /** TP3 : un emprunt AVEC son livre et son étudiant (pour construire le DTO). */
+    public Optional<Emprunt> findByIdAvecDetails(Long id) {
+        try (var em = JpaUtil.newEntityManager()) {
+            return em.createQuery("""
+                    SELECT e FROM Emprunt e
+                      JOIN FETCH e.livre
+                      JOIN FETCH e.etudiant
+                     WHERE e.id = :id
+                    """, Emprunt.class)
+                     .setParameter("id", id)
+                     .getResultStream()
+                     .findFirst();
+        }
+    }
+
+    /** TP3 : tous les emprunts d'un étudiant (rendus ou non), les plus récents d'abord. */
+    public List<Emprunt> findPourEtudiant(Long etudiantId) {
+        try (var em = JpaUtil.newEntityManager()) {
+            return em.createQuery("""
+                    SELECT e FROM Emprunt e
+                      JOIN FETCH e.livre
+                      JOIN FETCH e.etudiant
+                     WHERE e.etudiant.id = :etudiantId
+                     ORDER BY e.dateEmprunt DESC, e.id DESC
+                    """, Emprunt.class)
+                     .setParameter("etudiantId", etudiantId)
+                     .getResultList();
         }
     }
 
@@ -64,7 +95,7 @@ public class EmpruntRepository implements JpaRepository<Emprunt, Long> {
         }
     }
 
-    /** Emprunts non rendus d'un étudiant (demandé par le sujet). */
+    /** Emprunts non rendus d'un étudiant. */
     public List<Emprunt> findEnCoursPourEtudiant(Long etudiantId) {
         try (var em = JpaUtil.newEntityManager()) {
             return em.createQuery("""
@@ -78,7 +109,7 @@ public class EmpruntRepository implements JpaRepository<Emprunt, Long> {
                      .getResultList();
         }
     }
-    
+
     /** Nombre d'emprunts (passés ou en cours) d'un livre. */
     public long compterPourLivre(Long livreId) {
         try (var em = JpaUtil.newEntityManager()) {

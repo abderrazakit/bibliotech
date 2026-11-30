@@ -11,13 +11,14 @@ import jakarta.persistence.LockModeType;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /** Opérations métier sur les emprunts : c'est ICI que s'ouvrent les transactions. */
 public class EmpruntService {
 
     private final EmpruntRepository empruntRepository;
 
-    /** Bonus 1 : pause entre la vérification et la mise à jour (0 en production, réglée par les tests). */
+    /** Bonus 1 du TP1 : pause entre la vérification et la mise à jour (0 en production, réglée par les tests). */
     int pauseApresVerificationMs = 0;
 
     public EmpruntService() {
@@ -27,6 +28,39 @@ public class EmpruntService {
     public EmpruntService(EmpruntRepository empruntRepository) {
         this.empruntRepository = empruntRepository;
     }
+
+    // ===================== Lecture =====================
+
+    /** TP3 : tous les emprunts (réservé à l'ADMIN à partir de l'étape 6). */
+    public List<Emprunt> listerTous() {
+        return empruntRepository.findAll();
+    }
+
+    /** TP3 : les emprunts d'un étudiant. */
+    public List<Emprunt> listerPourEtudiant(Long etudiantId) {
+        return empruntRepository.findPourEtudiant(etudiantId);
+    }
+
+    /** TP3 : un emprunt avec son livre et son étudiant (prêt à être converti en DTO). */
+    public Optional<Emprunt> chercher(Long id) {
+        return empruntRepository.findByIdAvecDetails(id);
+    }
+
+    /** Emprunts non rendus, avec livre et étudiant déjà chargés (JOIN FETCH). */
+    public List<Emprunt> listerEnCours() {
+        return empruntRepository.findEnCours();
+    }
+
+    public List<Emprunt> listerEnRetard() {
+        return empruntRepository.findEnRetard();
+    }
+
+    /** Pénalité d'un emprunt : on réutilise le PenaliteCalculator du TP 1. */
+    public double penalite(Emprunt emprunt) {
+        return PenaliteCalculator.calculerPenalite(emprunt.statutMetier());
+    }
+
+    // ===================== Écriture (transactions) =====================
 
     /**
      * Enregistre un emprunt :
@@ -41,7 +75,7 @@ public class EmpruntService {
         }
         return Tx.inTransaction(em -> {
             // PESSIMISTIC_WRITE = SELECT ... FOR UPDATE : un 2e emprunt simultané du même
-            // livre attend la fin de cette transaction (correction du Bonus 1 du TP 1)
+            // livre attend la fin de cette transaction
             Livre livre = em.find(Livre.class, livreId, LockModeType.PESSIMISTIC_WRITE);
             Etudiant etudiant = em.find(Etudiant.class, etudiantId);
 
@@ -68,12 +102,12 @@ public class EmpruntService {
     }
 
     /**
-     * Enregistre le retour d'un livre :
+     * Enregistre le retour d'un livre et renvoie l'emprunt mis à jour :
      *   1. verrouille l'emprunt (empêche un double retour simultané)
      *   2. renseigne la date de retour et le statut
      *   3. ré-incrémente le stock du livre
      */
-    public void enregistrerRetour(Long empruntId) {
+    public Emprunt enregistrerRetour(Long empruntId) {
         Tx.inTransaction(em -> {
             Emprunt emprunt = em.find(Emprunt.class, empruntId, LockModeType.PESSIMISTIC_WRITE);
             if (emprunt == null) {
@@ -89,20 +123,8 @@ public class EmpruntService {
             Livre livre = emprunt.getLivre();      // chargement LAZY : OK, on est dans la transaction
             livre.setExemplairesDisponibles(livre.getExemplairesDisponibles() + 1);
         });
-    }
-
-    /** Emprunts non rendus, avec livre et étudiant déjà chargés (JOIN FETCH). */
-    public List<Emprunt> listerEnCours() {
-        return empruntRepository.findEnCours();
-    }
-
-    public List<Emprunt> listerEnRetard() {
-        return empruntRepository.findEnRetard();
-    }
-
-    /** Pénalité d'un emprunt : on réutilise le PenaliteCalculator du TP 1. */
-    public double penalite(Emprunt emprunt) {
-        return PenaliteCalculator.calculerPenalite(emprunt.statutMetier());
+        // Relecture APRÈS le commit, avec livre et étudiant chargés, pour l'API
+        return empruntRepository.findByIdAvecDetails(empruntId).orElseThrow();
     }
 
     private void pauseDeTest() {

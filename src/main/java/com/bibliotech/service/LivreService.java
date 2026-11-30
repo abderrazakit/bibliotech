@@ -9,8 +9,11 @@ import com.bibliotech.repository.LivreRepository;
 import java.util.List;
 import java.util.Optional;
 
-/** Règles métier sur les livres. La servlet ne parle qu'à ce service. */
+/** Règles métier sur les livres. Les ressources REST ne parlent qu'à ce service. */
 public class LivreService {
+
+    /** Taille de page maximale autorisée (protège la base contre size=1000000). */
+    public static final int TAILLE_PAGE_MAX = 100;
 
     private final LivreRepository livreRepository;
     private final EmpruntRepository empruntRepository;
@@ -29,6 +32,11 @@ public class LivreService {
         return livreRepository.findAll();
     }
 
+    /** TP3 : une page du catalogue. */
+    public List<Livre> lister(int page, int size) {
+        return livreRepository.findAll(pageValide(page), tailleValide(size));
+    }
+
     public List<Livre> rechercher(String motCle) {
         if (motCle == null || motCle.isBlank()) {
             return lister();
@@ -36,7 +44,15 @@ public class LivreService {
         return livreRepository.rechercher(motCle.strip());
     }
 
-    /** Exercice 7.2 : catalogue + nombre d'emprunts en cours de chaque livre, en 1 seule requête. */
+    /** TP3 : une page de résultats de recherche (titre ou auteur). */
+    public List<Livre> rechercher(String motCle, int page, int size) {
+        if (motCle == null || motCle.isBlank()) {
+            return lister(page, size);
+        }
+        return livreRepository.rechercher(motCle.strip(), pageValide(page), tailleValide(size));
+    }
+
+    /** TP2 exercice 7.2 : catalogue + nombre d'emprunts en cours de chaque livre, en 1 seule requête. */
     public List<LivreAvecEmprunts> listerAvecEmpruntsEnCours(String motCle) {
         return livreRepository.findAllAvecEmpruntsEnCours(motCle);
     }
@@ -45,7 +61,7 @@ public class LivreService {
         return livreRepository.findById(id);
     }
 
-    /** Exercice 7.1 : livre avec ses emprunts déjà chargés (JOIN FETCH). */
+    /** TP2 exercice 7.1 : livre avec ses emprunts déjà chargés (JOIN FETCH). */
     public Optional<Livre> chercherAvecEmprunts(Long id) {
         return livreRepository.findByIdAvecEmprunts(id);
     }
@@ -78,16 +94,26 @@ public class LivreService {
         });
     }
 
-    /** Valide sans enregistrer (utilisé pour afficher toutes les erreurs du formulaire). */
+    /** Valide sans enregistrer. */
     public void verifier(Livre livre) {
         Validateur.valider(livre);
     }
 
-    /** Suppression refusée si le livre a un historique d'emprunts (comme au TP 1). */
+    /** Suppression refusée si le livre a un historique d'emprunts. */
     public void supprimer(Long id) {
         if (empruntRepository.compterPourLivre(id) > 0) {
             throw new IllegalStateException("Impossible de supprimer ce livre : il fait l'objet d'emprunts.");
         }
         livreRepository.deleteById(id);
+    }
+
+    // ===== Outils de pagination =====
+
+    private static int pageValide(int page) {
+        return Math.max(page, 0);
+    }
+
+    private static int tailleValide(int size) {
+        return Math.min(Math.max(size, 1), TAILLE_PAGE_MAX);
     }
 }

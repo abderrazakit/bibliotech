@@ -16,7 +16,7 @@
 
   <dependencies>
     <!-- ===== Serveur ===== -->
-    <!-- API Servlet uniquement (fournie par Tomcat). On n'utilise plus jakartaee-web-api :
+    <!-- API Servlet uniquement (fournie par Tomcat). Pas de jakartaee-web-api :
          en "provided", elle retirait du WAR les API dont Jersey a besoin (JAX-RS, JSON-B, CDI). -->
     <dependency>
       <groupId>jakarta.servlet</groupId>
@@ -26,19 +26,16 @@
     </dependency>
 
     <!-- ===== TP3 : JAX-RS avec Jersey ===== -->
-    <!-- Intègre Jersey dans Tomcat (servlet + découverte automatique de @ApplicationPath) -->
     <dependency>
       <groupId>org.glassfish.jersey.containers</groupId>
       <artifactId>jersey-container-servlet</artifactId>
       <version>${jersey.version}</version>
     </dependency>
-    <!-- Moteur d'injection de dépendances utilisé par Jersey (HK2) -->
     <dependency>
       <groupId>org.glassfish.jersey.inject</groupId>
       <artifactId>jersey-hk2</artifactId>
       <version>${jersey.version}</version>
     </dependency>
-    <!-- Conversion Java <-> JSON avec JSON-B (implémentation Yasson, amenée automatiquement) -->
     <dependency>
       <groupId>org.glassfish.jersey.media</groupId>
       <artifactId>jersey-media-json-binding</artifactId>
@@ -52,7 +49,7 @@
       <version>42.7.4</version>
     </dependency>
 
-    <!-- ===== TP2 : JPA / Hibernate (Tomcat ne fournit pas ces API : elles vont dans le WAR) ===== -->
+    <!-- ===== JPA / Hibernate (Tomcat ne fournit pas ces API : elles vont dans le WAR) ===== -->
     <dependency>
       <groupId>jakarta.persistence</groupId>
       <artifactId>jakarta.persistence-api</artifactId>
@@ -84,28 +81,6 @@
       <groupId>net.bytebuddy</groupId>
       <artifactId>byte-buddy</artifactId>
       <version>1.18.7</version>
-    </dependency>
-
-    <!-- ===== Temporaire (TP2) : servlets/JSP et diagnostic, supprimés à l'étape 2 ===== -->
-    <dependency>
-      <groupId>jakarta.servlet.jsp.jstl</groupId>
-      <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-      <version>3.0.0</version>
-    </dependency>
-    <dependency>
-      <groupId>org.glassfish.web</groupId>
-      <artifactId>jakarta.servlet.jsp.jstl</artifactId>
-      <version>3.0.1</version>
-    </dependency>
-    <dependency>
-      <groupId>com.fasterxml.jackson.core</groupId>
-      <artifactId>jackson-databind</artifactId>
-      <version>2.18.2</version>
-    </dependency>
-    <dependency>
-      <groupId>com.fasterxml.jackson.datatype</groupId>
-      <artifactId>jackson-datatype-jsr310</artifactId>
-      <version>2.18.2</version>
     </dependency>
 
     <!-- ===== Tests ===== -->
@@ -157,7 +132,6 @@
   <build>
     <finalName>bibliotech</finalName>
     <plugins>
-      <!-- Compilation en Java 21 -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -166,15 +140,11 @@
           <release>21</release>
         </configuration>
       </plugin>
-
-      <!-- Production du fichier .war -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-war-plugin</artifactId>
         <version>3.4.0</version>
       </plugin>
-
-      <!-- Exécution des tests JUnit 5 avec "mvn test" -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>

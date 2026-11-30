@@ -18,6 +18,16 @@ public class LivreRepository implements JpaRepository<Livre, Long> {
         }
     }
 
+    /** TP3 : une page de livres. page commence à 0. Ex : page=1, size=10 → livres 11 à 20. */
+    public List<Livre> findAll(int page, int size) {
+        try (var em = JpaUtil.newEntityManager()) {
+            return em.createQuery("SELECT l FROM Livre l ORDER BY l.titre, l.id", Livre.class)
+                     .setFirstResult(page * size)      // nombre de lignes à sauter
+                     .setMaxResults(size)              // nombre de lignes à renvoyer
+                     .getResultList();
+        }
+    }
+
     @Override
     public Optional<Livre> findById(Long id) {
         try (var em = JpaUtil.newEntityManager()) {
@@ -60,7 +70,23 @@ public class LivreRepository implements JpaRepository<Livre, Long> {
         }
     }
 
-    /** Exercice 7.1 : livre AVEC sa collection d'emprunts chargée (JOIN FETCH). */
+    /** TP3 : recherche paginée. */
+    public List<Livre> rechercher(String motCle, int page, int size) {
+        try (var em = JpaUtil.newEntityManager()) {
+            return em.createQuery("""
+                    SELECT l FROM Livre l
+                     WHERE LOWER(l.titre)  LIKE LOWER(CONCAT('%', :q, '%'))
+                        OR LOWER(l.auteur) LIKE LOWER(CONCAT('%', :q, '%'))
+                     ORDER BY l.titre, l.id
+                    """, Livre.class)
+                     .setParameter("q", motCle)
+                     .setFirstResult(page * size)
+                     .setMaxResults(size)
+                     .getResultList();
+        }
+    }
+
+    /** TP2 exercice 7.1 : livre AVEC sa collection d'emprunts chargée (JOIN FETCH). */
     public Optional<Livre> findByIdAvecEmprunts(Long id) {
         try (var em = JpaUtil.newEntityManager()) {
             return em.createQuery("""
@@ -74,12 +100,7 @@ public class LivreRepository implements JpaRepository<Livre, Long> {
         }
     }
 
-    /**
-     * Exercice 7.2, correction du n+1 : UNE seule requête pour tous les livres
-     * ET leur nombre d'emprunts en cours. Le comptage est fait par la base
-     * (COUNT + GROUP BY), aucun emprunt n'est chargé en mémoire.
-     * motCle facultatif (null ou vide = tout le catalogue).
-     */
+    /** TP2 exercice 7.2 : tous les livres + nombre d'emprunts en cours, en UNE requête. */
     public List<LivreAvecEmprunts> findAllAvecEmpruntsEnCours(String motCle) {
         boolean filtre = motCle != null && !motCle.isBlank();
 
