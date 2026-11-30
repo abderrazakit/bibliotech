@@ -1,9 +1,16 @@
 package com.bibliotech.api;
 
+import com.bibliotech.api.doc.OpenApiPublicResource;
 import com.bibliotech.api.dto.EmpruntCreateDTO;
 import com.bibliotech.api.dto.EmpruntReadDTO;
 import com.bibliotech.security.UtilisateurCourant;
 import com.bibliotech.service.EmpruntService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -36,6 +43,9 @@ import java.util.List;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @RolesAllowed("USER")
+@Tag(name = "Emprunts", description = "Emprunts et retours de livres")
+@SecurityRequirement(name = OpenApiPublicResource.BEARER)
+@ApiResponse(responseCode = "401", description = "Token manquant, invalide ou expiré")
 public class EmpruntResource {
 
     @Inject
@@ -45,18 +55,33 @@ public class EmpruntResource {
     SecurityContext sec;
 
     @GET
+    @Operation(summary = "Lister les emprunts",
+               description = "Un USER ne voit que ses emprunts ; un ADMIN les voit tous.")
+    @ApiResponse(responseCode = "200", description = "Liste des emprunts")
     public List<EmpruntReadDTO> list() {
         return service.listerPour(courant()).stream().map(EmpruntReadDTO::from).toList();
     }
 
     @GET
     @Path("/{id}")
+    @Operation(summary = "Détail d'un emprunt (propriétaire ou ADMIN)")
+    @ApiResponse(responseCode = "200", description = "L'emprunt")
+    @ApiResponse(responseCode = "403", description = "Emprunt d'un autre étudiant")
+    @ApiResponse(responseCode = "404", description = "Emprunt introuvable")
     public EmpruntReadDTO get(@PathParam("id") long id) {
         return EmpruntReadDTO.from(service.chercher(id, courant())
                 .orElseThrow(() -> new NotFoundException("Emprunt introuvable : id=" + id)));
     }
 
     @POST
+    @Operation(summary = "Emprunter un livre",
+               description = "Un USER emprunte seulement pour lui-même ; un ADMIN pour n'importe quel étudiant.")
+    @ApiResponse(responseCode = "201", description = "Emprunt créé, URL dans l'en-tête Location",
+            content = @Content(schema = @Schema(implementation = EmpruntReadDTO.class)))
+    @ApiResponse(responseCode = "400", description = "Données invalides (ex. durée hors 1..60)")
+    @ApiResponse(responseCode = "403", description = "Emprunt pour un autre étudiant")
+    @ApiResponse(responseCode = "404", description = "Livre ou étudiant introuvable")
+    @ApiResponse(responseCode = "409", description = "Plus aucun exemplaire disponible")
     public Response create(@Valid @NotNull EmpruntCreateDTO dto, @Context UriInfo uri) {
         UtilisateurCourant courant = courant();
         Long id = service.enregistrerEmprunt(dto.livreId(), dto.etudiantId(), dto.dureeJours(), courant);
@@ -73,6 +98,11 @@ public class EmpruntResource {
     @POST
     @Path("/{id}/retour")
     @Consumes(MediaType.WILDCARD)
+    @Operation(summary = "Rendre un livre (propriétaire ou ADMIN)")
+    @ApiResponse(responseCode = "200", description = "Emprunt marqué RENDU")
+    @ApiResponse(responseCode = "403", description = "Emprunt d'un autre étudiant")
+    @ApiResponse(responseCode = "404", description = "Emprunt introuvable")
+    @ApiResponse(responseCode = "409", description = "Déjà rendu")
     public EmpruntReadDTO retour(@PathParam("id") long id) {
         return EmpruntReadDTO.from(service.enregistrerRetour(id, courant()));
     }

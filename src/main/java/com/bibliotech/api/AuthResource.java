@@ -24,6 +24,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * POST /api/login : vérifie login + mot de passe avec JAAS, puis renvoie un token.
  * Le client renverra ce token à chaque requête (header "Authorization: Bearer ...").
@@ -31,12 +35,18 @@ import java.util.logging.Logger;
 @Path("/login")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
+@Tag(name = "Authentification")
 public class AuthResource {
 
     private static final Logger LOG = Logger.getLogger(AuthResource.class.getName());
 
     @POST
     @PermitAll                                    // public : c'est ici qu'on obtient son token
+    @Operation(summary = "Se connecter (public)",
+    description = "Vérifie login + mot de passe via JAAS (DbLoginModule) et renvoie un token Bearer valable 1 h.")
+    @ApiResponse(responseCode = "200", description = "Token, type, durée de vie, utilisateur et rôles")
+    @ApiResponse(responseCode = "400", description = "Login ou mot de passe vide")
+    @ApiResponse(responseCode = "401", description = "Identifiant ou mot de passe incorrect (même message dans tous les cas)")
     public Response login(@Valid @NotNull LoginRequest req) {
         try {
             LoginContext ctx = new LoginContext(JaasConfig.LOGIN,

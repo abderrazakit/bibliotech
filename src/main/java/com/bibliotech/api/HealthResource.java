@@ -1,6 +1,9 @@
 package com.bibliotech.api;
 
 import com.bibliotech.service.SanteService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -21,12 +24,16 @@ import java.util.Map;
 @Path("/health")
 @Produces(MediaType.APPLICATION_JSON)
 @PermitAll
+@Tag(name = "Supervision")
 public class HealthResource {
 
     @Inject
     SanteService sante;
 
     @GET
+    @Operation(summary = "État de l'application et de la base (public)")
+    @ApiResponse(responseCode = "200", description = "Application et base disponibles")
+    @ApiResponse(responseCode = "503", description = "Base de données injoignable")
     public Response health() {
         SanteService.Etat etat = sante.verifier();
 

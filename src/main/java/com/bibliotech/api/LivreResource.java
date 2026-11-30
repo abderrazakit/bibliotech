@@ -1,11 +1,20 @@
 package com.bibliotech.api;
 
+import com.bibliotech.api.doc.OpenApiPublicResource;
 import com.bibliotech.api.dto.LivreCreateDTO;
 import com.bibliotech.api.dto.LivreReadDTO;
 import com.bibliotech.api.dto.LivreUpdateDTO;
 import com.bibliotech.model.Livre;
 import com.bibliotech.security.UtilisateurCourant;
 import com.bibliotech.service.LivreService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -42,6 +51,9 @@ import java.util.List;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @RolesAllowed("USER")                       // par défaut : tout utilisateur connecté
+@Tag(name = "Livres", description = "Catalogue de la bibliothèque")
+@SecurityRequirement(name = OpenApiPublicResource.BEARER)
+@ApiResponse(responseCode = "401", description = "Token manquant, invalide ou expiré")
 public class LivreResource {
 
     @Inject
@@ -52,9 +64,16 @@ public class LivreResource {
     SecurityContext sec;
 
     @GET
-    public Response list(@DefaultValue("")   @QueryParam("q")    String q,
-                         @DefaultValue("0")  @QueryParam("page") int page,
-                         @DefaultValue("20") @QueryParam("size") int size) {
+    @Operation(summary = "Lister ou rechercher les livres (paginé)")
+    @ApiResponse(responseCode = "200", description = "Une page de livres",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = LivreReadDTO.class))))
+    public Response list(
+            @Parameter(description = "Mot-clé cherché dans le titre ou l'auteur")
+            @DefaultValue("")   @QueryParam("q")    String q,
+            @Parameter(description = "Numéro de page, à partir de 0")
+            @DefaultValue("0")  @QueryParam("page") int page,
+            @Parameter(description = "Taille de page (1 à 100)")
+            @DefaultValue("20") @QueryParam("size") int size) {
         List<Livre> livres = q.isBlank()
                 ? service.lister(page, size)
                 : service.rechercher(q, page, size);
@@ -63,6 +82,9 @@ public class LivreResource {
 
     @GET
     @Path("/{id}")
+    @Operation(summary = "Détail d'un livre")
+    @ApiResponse(responseCode = "200", description = "Le livre")
+    @ApiResponse(responseCode = "404", description = "Livre introuvable")
     public LivreReadDTO get(@PathParam("id") long id) {
         return LivreReadDTO.from(service.chercher(id)
                 .orElseThrow(() -> new NotFoundException("Livre introuvable : id=" + id)));
@@ -70,6 +92,11 @@ public class LivreResource {
 
     @POST
     @RolesAllowed("ADMIN")
+    @Operation(summary = "Ajouter un livre (ADMIN)")
+    @ApiResponse(responseCode = "201", description = "Livre créé, URL dans l'en-tête Location",
+            content = @Content(schema = @Schema(implementation = LivreReadDTO.class)))
+    @ApiResponse(responseCode = "400", description = "Données invalides (liste des violations)")
+    @ApiResponse(responseCode = "403", description = "Réservé aux ADMIN")
     public Response create(@Valid @NotNull LivreCreateDTO dto, @Context UriInfo uri) {
         Livre cree = service.creer(dto.versEntite(), courant());
         URI location = uri.getAbsolutePathBuilder().path(String.valueOf(cree.getId())).build();
@@ -81,6 +108,12 @@ public class LivreResource {
     @PUT
     @Path("/{id}")
     @RolesAllowed("ADMIN")
+    @Operation(summary = "Remplacer un livre (ADMIN)")
+    @ApiResponse(responseCode = "200", description = "Livre mis à jour")
+    @ApiResponse(responseCode = "400", description = "Données invalides")
+    @ApiResponse(responseCode = "403", description = "Réservé aux ADMIN")
+    @ApiResponse(responseCode = "404", description = "Livre introuvable")
+    @ApiResponse(responseCode = "409", description = "Modifié en même temps par une autre requête (@Version)")
     public LivreReadDTO update(@PathParam("id") long id, @Valid @NotNull LivreUpdateDTO dto) {
         return LivreReadDTO.from(service.modifier(id, dto.versEntite(), courant()));
     }
@@ -88,6 +121,11 @@ public class LivreResource {
     @DELETE
     @Path("/{id}")
     @RolesAllowed("ADMIN")
+    @Operation(summary = "Supprimer un livre (ADMIN)")
+    @ApiResponse(responseCode = "204", description = "Livre supprimé")
+    @ApiResponse(responseCode = "403", description = "Réservé aux ADMIN")
+    @ApiResponse(responseCode = "404", description = "Livre introuvable")
+    @ApiResponse(responseCode = "409", description = "Le livre a des emprunts : historique conservé")
     public Response delete(@PathParam("id") long id) {
         service.supprimer(id, courant());
         return Response.noContent().build();              // 204 No Content

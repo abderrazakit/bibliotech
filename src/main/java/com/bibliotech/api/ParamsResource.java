@@ -11,11 +11,13 @@ import jakarta.ws.rs.core.MediaType;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.Hidden;
 
 /** Exercice 1.3 : lecture des paramètres d'URL (?q=...) et de chemin (/{id}). Public. */
 @Path("/params")
 @Produces(MediaType.APPLICATION_JSON)
 @PermitAll
+@Hidden                 // route de démonstration (exercice 1) : pas dans la doc officielle
 public class ParamsResource {
 
     /** GET /api/params/query?q=java&limit=5 */

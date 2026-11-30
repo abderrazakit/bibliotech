@@ -177,6 +177,12 @@
             <artifactId>logstash-logback-encoder</artifactId>
             <version>8.0</version>
         </dependency>
+                <!-- TP3 exercice 9.4 : documentation OpenAPI 3 générée depuis les annotations JAX-RS -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-jaxrs2-jakarta</artifactId>
+            <version>2.2.25</version>
+        </dependency>
   </dependencies>
 
   <build>

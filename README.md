@@ -353,7 +353,24 @@ l'instance avant de lui envoyer du trafic, remplacer le pool de connexions inté
 ![k6 à froid](docs/captures-tp3/20b-k6-a-froid.jpeg)
 
 
+## Documentation OpenAPI 3
 
+La documentation est générée par `swagger-jaxrs2-jakarta` à partir des annotations JAX-RS,
+enrichies de `@Tag`, `@Operation` et `@ApiResponse`. Elle est servie par l'API :
+
+- `GET /api/openapi.json`
+- `GET /api/openapi.yaml`
+
+Elle décrit chaque route, ses paramètres, ses codes de réponse et le schéma d'authentification
+Bearer. Les routes protégées ont un cadenas. Pour la lire, il suffit de coller le YAML dans
+editor.swagger.io.
+
+Notre filtre JAAS refuse par défaut tout ce qui n'est pas `@PermitAll`. La doc est donc rendue
+publique explicitement, par une sous-classe `OpenApiPublicResource`. En production, je la
+réserverais au réseau interne : elle ne contient pas de secret, mais elle donne la carte
+complète de l'API.
+
+![OpenAPI](docs/captures-tp3/21-openapi-swagger-editor.jpeg)
 
 
 
